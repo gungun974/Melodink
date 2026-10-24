@@ -1,0 +1,103 @@
+import client/context.{type Context}
+import client/page/demo_page
+import client/page/home_page
+import client/page/login_page
+import client/route.{type Route}
+import gleam/uri.{type Uri}
+import lustre/effect.{type Effect}
+import lustre/element.{type Element}
+import lustre/element/html
+
+//! MODEL -----------------------------------------------------------------------
+
+pub opaque type Page {
+  Home
+  Login(model: login_page.Model)
+
+  Demo(model: demo_page.Model)
+
+  NotFound(uri: Uri)
+}
+
+pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
+  case route {
+    route.Home -> #(Home, effect.none())
+
+    route.ListTracks ->
+      lift_model(demo_page.init(ctx, "ListTracks"), Demo, DemoPageSentMsg)
+
+    route.ListPlaylists ->
+      lift_model(demo_page.init(ctx, "ListPlaylists"), Demo, DemoPageSentMsg)
+    route.ShowPlaylist(id:) -> todo
+
+    route.ListAlbums ->
+      lift_model(demo_page.init(ctx, "ListAlbums"), Demo, DemoPageSentMsg)
+    route.ShowAlbum(id:) -> todo
+
+    route.ListArtists ->
+      lift_model(demo_page.init(ctx, "ListArtists"), Demo, DemoPageSentMsg)
+    route.ShowArtist(id:) -> todo
+
+    route.Settings -> todo
+    route.Player ->
+      lift_model(demo_page.init(ctx, "Player"), Demo, DemoPageSentMsg)
+    route.Queue ->
+      lift_model(demo_page.init(ctx, "Queue"), Demo, DemoPageSentMsg)
+
+    route.Setup -> todo
+    route.Login -> lift_model(login_page.init(ctx), Login, LoginPageSentMsg)
+    route.Register -> todo
+
+    route.NotFound(uri:) -> #(NotFound(uri), effect.none())
+  }
+}
+
+fn lift_model(
+  model: #(model, Effect(msg)),
+  wrapper: fn(model) -> Page,
+  effect_wrapper: fn(msg) -> Msg,
+) -> #(Page, Effect(Msg)) {
+  #(wrapper(model.0), effect.map(model.1, effect_wrapper))
+}
+
+//! UPDATE ----------------------------------------------------------------------
+
+pub opaque type Msg {
+  LoginPageSentMsg(login_page.Msg)
+  DemoPageSentMsg(demo_page.Msg)
+}
+
+pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
+  case page, msg {
+    Login(model), LoginPageSentMsg(msg) -> {
+      login_page.update(ctx, model, msg)
+      |> lift_model(Login, LoginPageSentMsg)
+    }
+    Demo(model), DemoPageSentMsg(msg) -> {
+      demo_page.update(ctx, model, msg)
+      |> lift_model(Demo, DemoPageSentMsg)
+    }
+
+    _, _ -> #(page, effect.none())
+  }
+}
+
+//! VIEW ------------------------------------------------------------------------
+
+pub fn view(ctx: Context, page: Page) -> Element(Msg) {
+  case page {
+    Home -> home_page.view(ctx)
+
+    Login(model:) -> {
+      login_page.view(ctx, model)
+      |> element.map(LoginPageSentMsg)
+    }
+
+    Demo(model:) -> {
+      demo_page.view(ctx, model)
+      |> element.map(DemoPageSentMsg)
+    }
+
+    NotFound(_) -> html.text("404")
+  }
+}

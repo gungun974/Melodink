@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "rootDirs": [
+      "src/client",
+      "build/dev/javascript/client",
+      "src",
+      "build/dev/javascript"
+    ]
+  },
+  "include": ["src/**/*.mjs", "build/dev/javascript/**/*.mjs"],
+  "exclude": ["node_modules"]
+}

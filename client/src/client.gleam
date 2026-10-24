@@ -1,5 +1,10 @@
+import client/context.{type Context, Context}
+import client/navigate
+import client/page.{type Page}
+import client/route.{type Route}
 import client/theme
 import gleam/option.{type Option, None, Some}
+import gleam/uri.{type Uri}
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
@@ -12,9 +17,14 @@ import lustre/event
 pub fn main() {
   theme.apply(theme.cyan)
 
+  let route = case navigate.initial_uri() {
+    Ok(uri) -> route.parse(uri)
+    Error(_) -> route.Home
+  }
+
   let app = lustre.application(init, update, view)
 
-  let assert Ok(_) = lustre.start(app, "#app", Nil)
+  let assert Ok(_) = lustre.start(app, "#app", route)
 
   Nil
 }
@@ -22,45 +32,83 @@ pub fn main() {
 //! MODEL -----------------------------------------------------------------------
 
 type Model {
-  Model
+  Model(route: Route, page: Page)
 }
 
-fn init(_) -> #(Model, Effect(Msg)) {
-  #(Model, effect.none())
+fn init(route: Route) -> #(Model, Effect(Msg)) {
+  let ctx = Context(current_route: route)
+
+  let #(page, page_effect) = page.init(ctx, route)
+
+  #(
+    Model(route:, page:),
+    effect.batch([
+      navigate.init(UserChangedUrl),
+      effect.map(page_effect, PageSentMsg),
+    ]),
+  )
 }
 
 //! UPDATE ----------------------------------------------------------------------
 
 type Msg {
-  UserClickedLogo
+  UserChangedUrl(uri: Uri)
+  PageSentMsg(page.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    UserClickedLogo -> #(
-      model,
-      effect.from(fn(_) { theme.apply(theme.purple) }),
-    )
+    UserChangedUrl(uri:) -> {
+      let route = route.parse(uri)
+
+      let ctx = Context(current_route: route)
+
+      let #(page, page_effect) = page.init(ctx, route)
+
+      #(Model(route:, page:), effect.map(page_effect, PageSentMsg))
+    }
+    PageSentMsg(msg) -> {
+      let ctx = Context(current_route: model.route)
+
+      let #(page, page_effect) = page.update(ctx, model.page, msg)
+
+      #(Model(..model, page:), effect.map(page_effect, PageSentMsg))
+    }
   }
 }
 
 //! VIEW ------------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
-  element.fragment([
-    html.main(
-      [
-        attribute.class(
-          "absolute inset-0 flex flex-col items-center justify-center gap-4",
-        ),
-      ],
-      [
-        html.img([
-          attribute.class("p-24"),
-          attribute.src("/melodink_fulllogo.png"),
-          event.on_click(UserClickedLogo),
-        ]),
-      ],
-    ),
-  ])
+  let ctx = Context(current_route: model.route)
+
+  html.div(
+    [
+      attribute.class("flex h-screen overflow-hidden"),
+    ],
+    [
+      html.aside(
+        [attribute.class("flex flex-col gap-4 bg-black p-4 text-white")],
+        [
+          html.a([route.href(route.Home)], [html.text("Home")]),
+          html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
+          html.a([route.href(route.ListPlaylists)], [html.text("ListPlaylists")]),
+          html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
+          html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
+          html.a([route.href(route.Player)], [html.text("Player")]),
+          html.a([route.href(route.Queue)], [html.text("Queue")]),
+        ],
+      ),
+      html.main(
+        [
+          attribute.class(
+            "flex flex-1 flex-col items-center justify-center gap-4",
+          ),
+        ],
+        [
+          page.view(ctx, model.page) |> element.map(PageSentMsg),
+        ],
+      ),
+    ],
+  )
 }
