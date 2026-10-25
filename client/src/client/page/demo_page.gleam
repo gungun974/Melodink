@@ -1,4 +1,5 @@
 import client/context.{type Context}
+import client/route
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -39,5 +40,6 @@ pub fn view(_ctx: Context, model: Model) -> Element(Msg) {
       attribute.value(model.value),
       attribute.class("bg-white"),
     ]),
+    html.a([route.href(route.Queue)], [html.text("Queue")]),
   ])
 }

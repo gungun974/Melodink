@@ -3,14 +3,14 @@ import client/navigate
 import client/page.{type Page}
 import client/route.{type Route}
 import client/theme
-import gleam/option.{type Option, None, Some}
-import gleam/uri.{type Uri}
+import gleam/list
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
+import lustre/element/keyed
+import youid/uuid
 
 //! MAIN ------------------------------------------------------------------------
 
@@ -32,83 +32,445 @@ pub fn main() {
 //! MODEL -----------------------------------------------------------------------
 
 type Model {
-  Model(route: Route, page: Page)
+  Model(
+    route: Route,
+    pages: List(#(String, Page)),
+    forward_pages: List(#(String, Page)),
+  )
 }
 
 fn init(route: Route) -> #(Model, Effect(Msg)) {
   let ctx = Context(current_route: route)
 
-  let #(page, page_effect) = page.init(ctx, route)
+  let #(page, page_effect) = new_page(page.init(ctx, route))
 
   #(
-    Model(route:, page:),
+    Model(route:, pages: [page], forward_pages: []),
     effect.batch([
-      navigate.init(UserChangedUrl),
-      effect.map(page_effect, PageSentMsg),
+      navigate.init(NavigatorSentOperation),
+      page_effect,
     ]),
   )
+}
+
+fn new_page(
+  wrapped: #(Page, effect.Effect(page.Msg)),
+) -> #(#(String, Page), effect.Effect(Msg)) {
+  let id = uuid.v4_string()
+  #(#(id, wrapped.0), effect.map(wrapped.1, PageSentMsg(id:, msg: _)))
+}
+
+fn remove_page(ctx: Context, page: Page) -> effect.Effect(Msg) {
+  let #(page, page_effect) = page.uninit(ctx, page)
+
+  effect.map(page_effect, UninitPageSentMsg(page:, msg: _))
 }
 
 //! UPDATE ----------------------------------------------------------------------
 
 type Msg {
-  UserChangedUrl(uri: Uri)
-  PageSentMsg(page.Msg)
+  NavigatorSentOperation(navigate.Operation)
+  PageSentMsg(id: String, msg: page.Msg)
+  UninitPageSentMsg(page: page.Page, msg: page.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    UserChangedUrl(uri:) -> {
-      let route = route.parse(uri)
+    NavigatorSentOperation(operation) -> {
+      case operation {
+        navigate.Push(url:) -> {
+          let route = route.parse(url)
 
-      let ctx = Context(current_route: route)
+          let ctx = Context(current_route: route)
 
-      let #(page, page_effect) = page.init(ctx, route)
+          let #(page, page_effect) = new_page(page.init(ctx, route))
 
-      #(Model(route:, page:), effect.map(page_effect, PageSentMsg))
+          #(
+            Model(route:, pages: [page, ..model.pages], forward_pages: []),
+            effect.batch([
+              navigate.commit(operation, page.0),
+              page_effect,
+              effect.batch(
+                list.map(model.forward_pages, fn(entry) {
+                  remove_page(ctx, entry.1)
+                }),
+              ),
+            ]),
+          )
+        }
+        navigate.Replace(url:) -> {
+          let route = route.parse(url)
+
+          let ctx = Context(current_route: route)
+
+          let #(page, page_effect) = new_page(page.init(ctx, route))
+
+          #(
+            Model(..model, route:, pages: case model.pages {
+              [] -> [page]
+              [_, ..pages] -> [page, ..pages]
+            }),
+            effect.batch([
+              navigate.commit(operation, page.0),
+              page_effect,
+              case model.pages {
+                [] -> effect.none()
+                [page, ..] -> remove_page(ctx, page.1)
+              },
+            ]),
+          )
+        }
+        navigate.Forward(url:, page_id:) -> {
+          let route = route.parse(url)
+
+          let ctx = Context(current_route: route)
+
+          case list.key_pop(model.forward_pages, page_id) {
+            Ok(#(page, forward_pages)) -> {
+              #(
+                Model(
+                  route:,
+                  pages: [#(page_id, page), ..model.pages],
+                  forward_pages:,
+                ),
+                effect.none(),
+              )
+            }
+            Error(_) -> {
+              let #(page, page_effect) = new_page(page.init(ctx, route))
+
+              #(
+                Model(..model, route:, pages: [page, ..model.pages]),
+                page_effect,
+              )
+            }
+          }
+        }
+        navigate.Back(url:, page_id:) -> {
+          let route = route.parse(url)
+
+          let ctx = Context(current_route: route)
+
+          case model.pages {
+            [] -> #(model, effect.none())
+            [current_page] -> {
+              let #(page, page_effect) = new_page(page.init(ctx, route))
+
+              #(
+                Model(route:, pages: [page], forward_pages: [
+                  current_page,
+                  ..model.forward_pages
+                ]),
+                page_effect,
+              )
+            }
+            [current_page, previous_page, ..pages]
+              if previous_page.0 == page_id
+            -> {
+              #(
+                Model(route:, pages: [previous_page, ..pages], forward_pages: [
+                  current_page,
+                  ..model.forward_pages
+                ]),
+                effect.none(),
+              )
+            }
+            [current_page, previous_page, ..pages] -> {
+              let #(page, page_effect) = new_page(page.init(ctx, route))
+
+              #(
+                Model(route:, pages: [page, ..pages], forward_pages: [
+                  current_page,
+                  ..model.forward_pages
+                ]),
+                effect.batch([
+                  page_effect,
+                  remove_page(ctx, previous_page.1),
+                ]),
+              )
+            }
+          }
+        }
+      }
     }
-    PageSentMsg(msg) -> {
+    PageSentMsg(id:, msg:) -> {
+      case list.key_find(model.pages, id) {
+        Ok(page) -> {
+          let ctx = Context(current_route: model.route)
+
+          let #(page, page_effect) = page.update(ctx, page, msg)
+
+          #(
+            Model(..model, pages: list.key_set(model.pages, id, page)),
+            effect.map(page_effect, PageSentMsg(id:, msg: _)),
+          )
+        }
+        Error(_) -> #(model, effect.none())
+      }
+    }
+    UninitPageSentMsg(page:, msg:) -> {
       let ctx = Context(current_route: model.route)
 
-      let #(page, page_effect) = page.update(ctx, model.page, msg)
+      let #(page, page_effect) = page.update(ctx, page, msg)
 
-      #(Model(..model, page:), effect.map(page_effect, PageSentMsg))
+      #(model, effect.map(page_effect, UninitPageSentMsg(page:, msg: _)))
     }
   }
 }
 
 //! VIEW ------------------------------------------------------------------------
 
+pub fn find_page(
+  in list: List(#(String, Page)),
+  one_that is_desired: fn(Page) -> Bool,
+) -> #(Result(#(String, Page), Nil), List(#(String, Page))) {
+  find_page_loop(list, is_desired, [])
+}
+
+fn find_page_loop(
+  list: List(#(String, Page)),
+  is_desired: fn(Page) -> Bool,
+  checked: List(#(String, Page)),
+) -> #(Result(#(String, Page), Nil), List(#(String, Page))) {
+  case list {
+    [] -> #(Error(Nil), list.reverse(checked))
+
+    [first, ..rest] ->
+      case is_desired(first.1) {
+        True -> #(
+          Ok(first),
+          list.reverse(checked)
+            |> list.append(rest),
+        )
+
+        False -> find_page_loop(rest, is_desired, [first, ..checked])
+      }
+  }
+}
+
 fn view(model: Model) -> Element(Msg) {
   let ctx = Context(current_route: model.route)
 
+  let pages = model.pages
+  let forward_pages = model.forward_pages
+
+  let #(player_page, pages) = find_page(pages, page.is_player_page)
+  let #(player_page, forward_pages) = case player_page {
+    Ok(page) -> #(Ok(page), forward_pages)
+    Error(_) -> find_page(forward_pages, page.is_player_page)
+  }
+  let #(queue_page, pages) = find_page(pages, page.is_queue_page)
+  let #(queue_page, forward_pages) = case queue_page {
+    Ok(page) -> #(Ok(page), forward_pages)
+    Error(_) -> find_page(forward_pages, page.is_queue_page)
+  }
+
   html.div(
     [
-      attribute.class("flex h-screen overflow-hidden"),
+      attribute.class("relative flex h-screen flex-col overflow-clip"),
     ],
     [
-      html.aside(
-        [attribute.class("flex flex-col gap-4 bg-black p-4 text-white")],
+      html.div(
         [
-          html.a([route.href(route.Home)], [html.text("Home")]),
-          html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
-          html.a([route.href(route.ListPlaylists)], [html.text("ListPlaylists")]),
-          html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
-          html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
-          html.a([route.href(route.Player)], [html.text("Player")]),
-          html.a([route.href(route.Queue)], [html.text("Queue")]),
+          attribute.class("flex flex-1"),
+        ],
+        [
+          debug_sidebar(),
+          case pages {
+            [] -> element.none()
+            [current_page, ..previous_pages] ->
+              keyed.element(
+                "main",
+                [
+                  attribute.class("relative flex flex-1 flex-col"),
+                ],
+                list.append(
+                  list.map(previous_pages, fn(page) {
+                    #(
+                      page.0,
+                      html.div(
+                        [
+                          attribute.class(
+                            "app-background absolute inset-0 flex flex-col",
+                          ),
+                          attribute.inert(True),
+                        ],
+                        [
+                          page.view(ctx, page.1)
+                          |> element.map(PageSentMsg(id: page.0, msg: _)),
+                        ],
+                      ),
+                    )
+                  }),
+                  [
+                    #(
+                      current_page.0,
+                      html.div(
+                        [
+                          attribute.class(
+                            "app-background absolute inset-0 flex flex-col",
+                          ),
+                          attribute.inert(
+                            model.route == route.Player
+                            || model.route == route.Queue,
+                          ),
+                        ],
+                        [
+                          page.view(ctx, current_page.1)
+                          |> element.map(PageSentMsg(id: current_page.0, msg: _)),
+                        ],
+                      ),
+                    ),
+                    ..list.map(forward_pages, fn(page) {
+                      #(
+                        page.0,
+                        html.div(
+                          [
+                            attribute.class(
+                              "invisible absolute inset-0 flex flex-col",
+                            ),
+                          ],
+                          [
+                            page.view(ctx, page.1)
+                            |> element.map(PageSentMsg(id: page.0, msg: _)),
+                          ],
+                        ),
+                      )
+                    })
+                  ],
+                ),
+              )
+          },
         ],
       ),
-      html.main(
+      dummy_playerbar(model.route != route.Player),
+      case player_page {
+        Error(_) -> element.none()
+        Ok(page) ->
+          html.div(
+            [
+              attribute.class("absolute inset-0 transition-transform"),
+              case model.route == route.Player || model.route == route.Queue {
+                True ->
+                  attribute.class(
+                    "translate-y-0 duration-450 ease-page-close starting:translate-y-full",
+                  )
+                False ->
+                  attribute.class(
+                    "translate-y-full duration-300 ease-page-open starting:translate-y-0",
+                  )
+              },
+              attribute.inert(model.route != route.Player),
+            ],
+            [
+              html.div(
+                [attribute.class("app-background flex h-full flex-col")],
+                [
+                  page.view(ctx, page.1)
+                  |> element.map(PageSentMsg(id: page.0, msg: _)),
+                ],
+              ),
+            ],
+          )
+      },
+      case queue_page {
+        Error(_) -> element.none()
+        Ok(page) ->
+          html.div(
+            [
+              attribute.class("absolute inset-0 transition-transform"),
+              case model.route == route.Queue {
+                True ->
+                  attribute.class(
+                    "translate-y-0 duration-450 ease-page-close starting:translate-y-full",
+                  )
+                False ->
+                  attribute.class(
+                    "translate-y-full duration-300 ease-page-open starting:translate-y-0",
+                  )
+              },
+              attribute.inert(model.route != route.Queue),
+            ],
+            [
+              html.div(
+                [attribute.class("app-background flex h-full flex-col")],
+                [
+                  html.div(
+                    [
+                      attribute.class("flex-1 flex-col"),
+                    ],
+                    [
+                      page.view(ctx, page.1)
+                      |> element.map(PageSentMsg(id: page.0, msg: _)),
+                    ],
+                  ),
+                  dummy_playerbar(model.route != route.Player),
+                ],
+              ),
+            ],
+          )
+      },
+      html.div(
         [
           attribute.class(
-            "flex flex-1 flex-col items-center justify-center gap-4",
+            "absolute right-0 bottom-0 left-0 transition-transform duration-500 ease-player-bar",
           ),
+          case model.route == route.Player {
+            True -> attribute.class("translate-y-full")
+            False -> attribute.class("translate-y-0")
+          },
+          attribute.inert(model.route == route.Player),
         ],
         [
-          page.view(ctx, model.page) |> element.map(PageSentMsg),
+          debug_playerbar(),
         ],
       ),
     ],
   )
+}
+
+fn debug_sidebar() -> Element(Msg) {
+  html.aside(
+    [attribute.class("flex flex-col gap-4 bg-black/15 p-4 text-white")],
+    [
+      html.a([route.href(route.Home)], [html.text("Home")]),
+      html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
+      html.a([route.href(route.ListPlaylists)], [
+        html.text("ListPlaylists"),
+      ]),
+      html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
+      html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
+      html.a([route.href(route.Player)], [html.text("Player")]),
+      html.a([route.href(route.Queue)], [html.text("Queue")]),
+    ],
+  )
+}
+
+fn dummy_playerbar(open: Bool) -> Element(Msg) {
+  html.div(
+    [
+      attribute.class(
+        "h-15 shrink-0 bg-transparent transition-all duration-500 ease-player-bar",
+      ),
+      case open {
+        True -> attribute.class("max-h-15")
+        False -> attribute.class("max-h-0")
+      },
+    ],
+    [],
+  )
+}
+
+fn debug_playerbar() -> Element(Msg) {
+  html.div([attribute.class("flex h-15 gap-4 bg-black p-4 text-white")], [
+    html.a([route.href(route.Home)], [html.text("Home")]),
+    html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
+    html.a([route.href(route.ListPlaylists)], [
+      html.text("ListPlaylists"),
+    ]),
+    html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
+    html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
+    html.a([route.href(route.Player)], [html.text("Player")]),
+    html.a([route.href(route.Queue)], [html.text("Queue")]),
+  ])
 }

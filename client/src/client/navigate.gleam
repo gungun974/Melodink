@@ -19,10 +19,17 @@ const relative: Uri =
 
 // TYPES -----------------------------------------------------------------------
 
+pub type Operation {
+  Push(url: uri.Uri)
+  Replace(url: uri.Uri)
+  Forward(url: uri.Uri, page_id: String)
+  Back(url: uri.Uri, page_id: String)
+}
+
 @external(javascript, "./navigate_ffi.mjs", "do_initial_uri")
 pub fn initial_uri() -> Result(Uri, Nil)
 
-pub fn init(handler: fn(Uri) -> msg) -> Effect(msg) {
+pub fn init(handler: fn(Operation) -> msg) -> Effect(msg) {
   effect.from(fn(dispatch) {
     use uri <- do_init
 
@@ -33,7 +40,14 @@ pub fn init(handler: fn(Uri) -> msg) -> Effect(msg) {
 }
 
 @external(javascript, "./navigate_ffi.mjs", "do_init")
-fn do_init(_handler: fn(Uri) -> Nil) -> Nil
+fn do_init(_handler: fn(Operation) -> Nil) -> Nil
+
+pub fn commit(operation: Operation, page_id: String) -> Effect(msg) {
+  effect.from(fn(_) { do_commit(operation, page_id) })
+}
+
+@external(javascript, "./navigate_ffi.mjs", "do_commit")
+fn do_commit(_operation: Operation, _page_id: String) -> Nil
 
 pub fn push(
   path: String,

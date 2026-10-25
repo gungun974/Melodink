@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@theme {
+  --ease-page-open: cubic-bezier(0.11, 0, 0.5, 0);
+  --ease-page-close: cubic-bezier(0.5, 1, 0.89, 1);
+  --ease-player-bar: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+}
+
 @property --app-gradient-base {
   syntax: "<color>";
   inherits: true;

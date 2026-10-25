@@ -10,6 +10,16 @@ import {
   Uri$Uri$fragment,
   to_string,
 } from "../../gleam_stdlib/gleam/uri.mjs";
+import {
+  Operation$Push,
+  Operation$isPush,
+  Operation$Push$url,
+  Operation$Replace,
+  Operation$isReplace,
+  Operation$Replace$url,
+  Operation$Forward,
+  Operation$Back,
+} from "./navigate.mjs";
 
 // CONSTANTS -------------------------------------------------------------------
 
@@ -42,27 +52,16 @@ export function do_init(dispatch) {
 
     event.preventDefault();
 
-    if (!is_external) {
-      window.history.pushState({}, "", a.href);
-      window.requestAnimationFrame(() => {
-        // The browser automatically attempts to scroll to an element with a matching
-        // id if a hash is present in the URL. Because we need to `preventDefault`
-        // the event to prevent navigation, we also need to manually scroll to the
-        // element if a
-        if (url.hash) {
-          document.getElementById(url.hash.slice(1))?.scrollIntoView();
-        } else {
-          // If no hash is present, scroll to the top of the page
-          window.scrollTo(0, 0);
-        }
-      });
-    }
-
-    return dispatch(uri);
+    return dispatch(Operation$Push(uri));
   });
+
+  let current_index = history.state?.index ?? 0;
 
   window.addEventListener("popstate", (e) => {
     e.preventDefault();
+
+    const new_index = e.state?.index ?? 0;
+    const page_id = e.state?.page_id ?? "";
 
     const url = new URL(window.location.href);
     const uri = uri_from_url(url);
@@ -76,40 +75,79 @@ export function do_init(dispatch) {
       }
     });
 
-    dispatch(uri);
+    if (current_index >= new_index) {
+      dispatch(Operation$Back(uri, page_id));
+    } else {
+      dispatch(Operation$Forward(uri, page_id));
+    }
+
+    current_index = new_index;
   });
 
-  window.addEventListener("modem-push", ({ detail }) => {
+  window.addEventListener("navigate-push", ({ detail }) => {
     dispatch(detail);
   });
 
-  window.addEventListener("modem-replace", ({ detail }) => {
+  window.addEventListener("navigate-replace", ({ detail }) => {
     dispatch(detail);
   });
+
+  window.addEventListener("navigate-commit", ({ detail }) => {
+    current_index = history.state?.index ?? 0;
+  });
+}
+
+export function do_commit(operation, page_id) {
+  let uri = undefined;
+
+  let index = history.state?.index ?? 0;
+
+  if (Operation$isPush(operation)) {
+    uri = Operation$Push$url(operation);
+    window.history.pushState(
+      {
+        index: index + 1,
+        page_id,
+      },
+      "",
+      to_string(uri),
+    );
+  }
+
+  if (Operation$isReplace(operation)) {
+    uri = Operation$Replace$url(operation);
+    window.history.replaceState(
+      {
+        index,
+        page_id,
+      },
+      "",
+      to_string(uri),
+    );
+  }
+
+  if (uri !== undefined) {
+    window.requestAnimationFrame(() => {
+      const fragment = Uri$Uri$fragment(uri);
+      if (Option$isSome(fragment)) {
+        document.getElementById(Option$Some$0(fragment))?.scrollIntoView();
+      }
+    });
+
+    window.dispatchEvent(new CustomEvent("navigate-commit", {}));
+  }
 }
 
 export function do_push(uri) {
-  window.history.pushState({}, "", to_string(uri));
-  window.requestAnimationFrame(() => {
-    const fragment = Uri$Uri$fragment(uri);
-    if (Option$isSome(fragment)) {
-      document.getElementById(Option$Some$0(fragment))?.scrollIntoView();
-    }
-  });
-
-  window.dispatchEvent(new CustomEvent("modem-push", { detail: uri }));
+  window.dispatchEvent(
+    new CustomEvent("navigate-push", { detail: Operation$Push(uri) }),
+  );
 }
 
 export function do_replace(uri) {
-  window.history.replaceState({}, "", to_string(uri));
-  window.requestAnimationFrame(() => {
-    const fragment = Uri$Uri$fragment(uri);
-    if (Option$isSome(fragment)) {
-      document.getElementById(Option$Some$0(fragment))?.scrollIntoView();
-    }
-  });
-
-  window.dispatchEvent(new CustomEvent("modem-replace", { detail: uri }));
+  window.dispatchEvent(
+    new CustomEvent("navigate-replace", { detail: Operation$Replace(uri) }),
+  );
 }
 
 export function do_load(uri) {

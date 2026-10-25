@@ -12,11 +12,29 @@ import lustre/element/html
 
 pub opaque type Page {
   Home
+
+  Player(model: demo_page.Model)
+  Queue(model: demo_page.Model)
+
   Login(model: login_page.Model)
 
   Demo(model: demo_page.Model)
 
   NotFound(uri: Uri)
+}
+
+pub fn is_player_page(page: Page) -> Bool {
+  case page {
+    Player(..) -> True
+    _ -> False
+  }
+}
+
+pub fn is_queue_page(page: Page) -> Bool {
+  case page {
+    Queue(..) -> True
+    _ -> False
+  }
 }
 
 pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
@@ -40,15 +58,21 @@ pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
 
     route.Settings -> todo
     route.Player ->
-      lift_model(demo_page.init(ctx, "Player"), Demo, DemoPageSentMsg)
+      lift_model(demo_page.init(ctx, "Player"), Player, PlayerPageSentMsg)
     route.Queue ->
-      lift_model(demo_page.init(ctx, "Queue"), Demo, DemoPageSentMsg)
+      lift_model(demo_page.init(ctx, "Queue"), Queue, QueuePageSentMsg)
 
     route.Setup -> todo
     route.Login -> lift_model(login_page.init(ctx), Login, LoginPageSentMsg)
     route.Register -> todo
 
     route.NotFound(uri:) -> #(NotFound(uri), effect.none())
+  }
+}
+
+pub fn uninit(_ctx: Context, page: Page) -> #(Page, Effect(Msg)) {
+  case page {
+    _ -> #(page, effect.none())
   }
 }
 
@@ -63,16 +87,28 @@ fn lift_model(
 //! UPDATE ----------------------------------------------------------------------
 
 pub opaque type Msg {
+  PlayerPageSentMsg(demo_page.Msg)
+  QueuePageSentMsg(demo_page.Msg)
   LoginPageSentMsg(login_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
 
 pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
   case page, msg {
+    Player(model), PlayerPageSentMsg(msg) -> {
+      demo_page.update(ctx, model, msg)
+      |> lift_model(Player, PlayerPageSentMsg)
+    }
+    Queue(model), QueuePageSentMsg(msg) -> {
+      demo_page.update(ctx, model, msg)
+      |> lift_model(Queue, QueuePageSentMsg)
+    }
+
     Login(model), LoginPageSentMsg(msg) -> {
       login_page.update(ctx, model, msg)
       |> lift_model(Login, LoginPageSentMsg)
     }
+
     Demo(model), DemoPageSentMsg(msg) -> {
       demo_page.update(ctx, model, msg)
       |> lift_model(Demo, DemoPageSentMsg)
@@ -87,6 +123,15 @@ pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
 pub fn view(ctx: Context, page: Page) -> Element(Msg) {
   case page {
     Home -> home_page.view(ctx)
+
+    Player(model:) -> {
+      demo_page.view(ctx, model)
+      |> element.map(PlayerPageSentMsg)
+    }
+    Queue(model:) -> {
+      demo_page.view(ctx, model)
+      |> element.map(QueuePageSentMsg)
+    }
 
     Login(model:) -> {
       login_page.view(ctx, model)

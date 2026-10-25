@@ -6,9 +6,9 @@ import lustre/element/html
 //! VIEW ------------------------------------------------------------------------
 
 pub fn view(_ctx: Context) -> Element(msg) {
-  html.main(
+  html.div(
     [
-      attribute.class("flex flex-col items-center justify-center gap-4"),
+      attribute.class("flex flex-1 flex-col items-center justify-center gap-4"),
     ],
     [
       html.img([
