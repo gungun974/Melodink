@@ -1,6 +1,8 @@
+import client/auth
 import client/context.{type Context, Context}
 import client/navigate
 import client/page.{type Page}
+import client/page/login_page
 import client/route.{type Route}
 import client/theme
 import gleam/list
@@ -17,16 +19,21 @@ import youid/uuid
 pub fn main() {
   theme.apply(theme.cyan)
 
-  let route = case navigate.initial_uri() {
-    Ok(uri) -> route.parse(uri)
-    Error(_) -> route.Home
+  case auth.get_logged_user() {
+    Ok(user) -> {
+      let route = case navigate.initial_uri() {
+        Ok(uri) -> route.parse(uri)
+        Error(_) -> route.Home
+      }
+
+      let app = lustre.application(init, update, view)
+
+      let assert Ok(_) = lustre.start(app, "#app", route)
+
+      Nil
+    }
+    Error(_) -> login_page.start()
   }
-
-  let app = lustre.application(init, update, view)
-
-  let assert Ok(_) = lustre.start(app, "#app", route)
-
-  Nil
 }
 
 //! MODEL -----------------------------------------------------------------------

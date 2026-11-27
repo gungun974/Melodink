@@ -1,7 +1,6 @@
 import client/context.{type Context}
 import client/page/demo_page
 import client/page/home_page
-import client/page/login_page
 import client/route.{type Route}
 import gleam/uri.{type Uri}
 import lustre/effect.{type Effect}
@@ -15,8 +14,6 @@ pub opaque type Page {
 
   Player(model: demo_page.Model)
   Queue(model: demo_page.Model)
-
-  Login(model: login_page.Model)
 
   Demo(model: demo_page.Model)
 
@@ -62,9 +59,9 @@ pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
     route.Queue ->
       lift_model(demo_page.init(ctx, "Queue"), Queue, QueuePageSentMsg)
 
-    route.Setup -> todo
-    route.Login -> lift_model(login_page.init(ctx), Login, LoginPageSentMsg)
-    route.Register -> todo
+    route.Setup -> #(Home, effect.none())
+    route.Login -> #(Home, effect.none())
+    route.Register -> #(Home, effect.none())
 
     route.NotFound(uri:) -> #(NotFound(uri), effect.none())
   }
@@ -89,7 +86,6 @@ fn lift_model(
 pub opaque type Msg {
   PlayerPageSentMsg(demo_page.Msg)
   QueuePageSentMsg(demo_page.Msg)
-  LoginPageSentMsg(login_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
 
@@ -102,11 +98,6 @@ pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
     Queue(model), QueuePageSentMsg(msg) -> {
       demo_page.update(ctx, model, msg)
       |> lift_model(Queue, QueuePageSentMsg)
-    }
-
-    Login(model), LoginPageSentMsg(msg) -> {
-      login_page.update(ctx, model, msg)
-      |> lift_model(Login, LoginPageSentMsg)
     }
 
     Demo(model), DemoPageSentMsg(msg) -> {
@@ -131,11 +122,6 @@ pub fn view(ctx: Context, page: Page) -> Element(Msg) {
     Queue(model:) -> {
       demo_page.view(ctx, model)
       |> element.map(QueuePageSentMsg)
-    }
-
-    Login(model:) -> {
-      login_page.view(ctx, model)
-      |> element.map(LoginPageSentMsg)
     }
 
     Demo(model:) -> {

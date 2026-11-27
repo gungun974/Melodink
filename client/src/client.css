@@ -1,9 +1,122 @@
 @import "tailwindcss";
 
+@font-face {
+    font-family: 'Roboto';
+    src: url('/font/Roboto-VariableFont_wdth,wght.ttf') format('truetype');
+    font-weight: 100 900;
+    font-stretch: 75% 100%;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Roboto';
+    src: url('/font/Roboto-Italic-VariableFont_wdth,wght.ttf') format('truetype');
+    font-weight: 100 900;
+    font-stretch: 75% 100%;
+    font-style: italic;
+    font-display: swap;
+}
+
 @theme {
   --ease-page-open: cubic-bezier(0.11, 0, 0.5, 0);
   --ease-page-close: cubic-bezier(0.5, 1, 0.89, 1);
   --ease-player-bar: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+
+  --color-primary: rgba(196, 126, 208, 1);
+  --color-secondary: rgba(152, 128, 209, 1);
+  --color-neutral: rgba(120, 144, 156, 0.55);
+  --color-danger: rgba(245, 88, 88, 1);
+
+  --color-field: rgba(39, 44, 46, 0.55);
+
+   --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+
+   /* 12 */
+  --text-xs-light: 0.75rem;
+  --text-xs-light--font-weight: 300;
+  --text-xs-light--letter-spacing: 0.04em;
+
+  --text-xs: 0.75rem;
+  /* 12 */
+  --text-xs-light: 0.75rem;
+  --text-xs-light--font-weight: 300;
+  --text-xs-light--letter-spacing: 0.04em;
+
+  --text-xs: 0.75rem;
+  --text-xs--font-weight: 400;
+  --text-xs--letter-spacing: 0.03em;
+
+  --text-xs-medium: 0.75rem;
+  --text-xs-medium--font-weight: 500;
+  --text-xs-medium--letter-spacing: 0.03em;
+
+  /* 14 */
+  --text-sm-light: 0.875rem;
+  --text-sm-light--font-weight: 300;
+  --text-sm-light--letter-spacing: 0.04em;
+
+  --text-sm: 0.875rem;
+  --text-sm--font-weight: 400;
+  --text-sm--letter-spacing: 0.03em;
+
+  --text-sm-medium--font-weight: 500;
+  --text-sm-medium--letter-spacing: 0.03em;
+
+  --text-sm-semibold: 0.875rem;
+  --text-sm-semibold--font-weight: 600;
+  --text-sm-semibold--letter-spacing: 0.03em;
+
+  /* 16 */
+  --text-base-light: 1rem;
+  --text-base-light--font-weight: 300;
+  --text-base-light--letter-spacing: 0.04em;
+
+  --text-base: 1rem;
+  --text-base--font-weight: 400;
+  --text-base--letter-spacing: 0.03em;
+
+  --text-base-medium: 1rem;
+  --text-base-medium--font-weight: 500;
+  --text-base-medium--letter-spacing: 0.03em;
+
+  /* 18 */
+  --text-lg: 1.125rem;
+  --text-lg--font-weight: 400;
+  --text-lg--letter-spacing: 0.03em;
+
+  --text-lg-medium: 1.125rem;
+  --text-lg-medium--font-weight: 500;
+  --text-lg-medium--letter-spacing: 0.03em;
+
+  /* 20 */
+  --text-xl: 1.25rem;
+  --text-xl--font-weight: 400;
+  --text-xl--letter-spacing: 0.03em;
+
+  --text-xl-semibold: 1.25rem;
+  --text-xl-semibold--font-weight: 600;
+  --text-xl-semibold--letter-spacing: 0.03em;
+
+  /* 24 */
+  --text-2xl-medium: 1.5rem;
+  --text-2xl-medium--font-weight: 500;
+  --text-2xl-medium--letter-spacing: 0.03em;
+
+  /* 35 */
+  --text-3xl-semibold: 2.1875rem;
+  --text-3xl-semibold--font-weight: 600;
+  --text-3xl-semibold--letter-spacing: 0.03em;
+
+  /* 40 */
+  --text-4xl-medium: 2.5rem;
+  --text-4xl-medium--font-weight: 500;
+  --text-4xl-medium--letter-spacing: 0.03em;
+
+  /* 48 */
+  --text-5xl-semibold: 3rem;
+  --text-5xl-semibold--font-weight: 600;
+  --text-5xl-semibold--letter-spacing: 0.03em;
 }
 
 @property --app-gradient-base {
