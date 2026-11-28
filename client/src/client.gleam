@@ -20,7 +20,7 @@ pub fn main() {
   theme.apply(theme.cyan)
 
   case auth.get_logged_user() {
-    Ok(user) -> {
+    Ok(_user) -> {
       let route = case navigate.initial_uri() {
         Ok(uri) -> route.parse(uri)
         Error(_) -> route.Home

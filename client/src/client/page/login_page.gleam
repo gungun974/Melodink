@@ -1,5 +1,10 @@
 import client/form/input_component
+import client/navigate
+import client/page/setup_page
+import client/route.{type Route}
 import client/view/button_view
+import gleam/option.{type Option, None, Some}
+import gleam/uri
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
@@ -11,7 +16,12 @@ import lustre/element/html
 pub fn start() -> Nil {
   let app = lustre.application(init, update, view)
 
-  let assert Ok(_) = lustre.start(app, "#app", Nil)
+  let route = case navigate.initial_uri() {
+    Ok(uri) -> route.parse(uri)
+    Error(_) -> route.Login
+  }
+
+  let assert Ok(_) = lustre.start(app, "#app", route)
 
   Nil
 }
@@ -19,22 +29,86 @@ pub fn start() -> Nil {
 //! MODEL -----------------------------------------------------------------------
 
 type Model {
-  Model(email: String, password: String)
+  Model(email: String, password: String, setup_page: Option(setup_page.Model))
 }
 
-fn init(_) -> #(Model, Effect(Msg)) {
-  #(Model(email: "", password: ""), effect.none())
+fn init(route: Route) -> #(Model, Effect(Msg)) {
+  let #(setup_page, setup_page_effect) = case route {
+    route.Setup -> {
+      let #(setup_page, setup_page_effect) = setup_page.init()
+      #(Some(setup_page), effect.map(setup_page_effect, SetupPageSentMsg))
+    }
+    _ -> #(None, effect.none())
+  }
+
+  #(
+    Model(email: "", password: "", setup_page:),
+    effect.batch([
+      navigate.init(NavigatorSentOperation),
+      setup_page_effect,
+      case route {
+        route.Setup | route.Login | route.Register -> {
+          effect.none()
+        }
+        _ -> {
+          let assert Ok(uri) = uri.parse(route.path(route.Login))
+          navigate.commit(navigate.Replace(uri), "")
+        }
+      },
+    ]),
+  )
 }
 
 //! UPDATE ----------------------------------------------------------------------
 
 type Msg {
+  NavigatorSentOperation(navigate.Operation)
+  SetupPageSentMsg(msg: setup_page.Msg)
+
   UserChangedEmailField(String)
   UserChangedPasswordField(String)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
+    NavigatorSentOperation(operation) -> {
+      let route = route.parse(operation.url)
+
+      let route_effect = case operation {
+        navigate.Replace(..) | navigate.Push(..) ->
+          navigate.commit(operation, "")
+        _ -> effect.none()
+      }
+
+      case route {
+        route.Setup -> {
+          let #(setup_page, setup_page_effect) = setup_page.init()
+          #(
+            Model(..model, setup_page: Some(setup_page)),
+            effect.batch([
+              route_effect,
+              effect.map(setup_page_effect, SetupPageSentMsg),
+            ]),
+          )
+        }
+        _ -> #(Model(..model, setup_page: None), route_effect)
+      }
+    }
+    SetupPageSentMsg(msg:) -> {
+      case model.setup_page {
+        None -> #(model, effect.none())
+        Some(setup_page) -> {
+          let #(setup_page, setup_page_effect) =
+            setup_page.update(setup_page, msg)
+
+          #(
+            Model(..model, setup_page: Some(setup_page)),
+            effect.map(setup_page_effect, SetupPageSentMsg),
+          )
+        }
+      }
+    }
+
     UserChangedEmailField(email) -> #(Model(..model, email:), effect.none())
     UserChangedPasswordField(password) -> #(
       Model(..model, password:),
@@ -46,75 +120,106 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 //! VIEW ------------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
-  html.div(
-    [
-      attribute.class(
-        "mx-auto flex min-h-screen max-w-5xl flex-1 flex-col justify-between gap-4 p-6",
-      ),
-    ],
-    [
-      html.div(
-        [
-          attribute.class("flex flex-1 flex-col items-center justify-center"),
-        ],
-        [
-          html.img([
-            attribute.class("max-h-128 object-contain"),
-            attribute.src("/melodink_fulllogo.png"),
-          ]),
-        ],
-      ),
-      html.div([attribute.class("flex flex-1 flex-col gap-1")], [
-        html.h2([attribute.class("text-2xl-medium text-white")], [
-          html.text("Sign in"),
-        ]),
-        html.div([attribute.class("flex flex-1 flex-col gap-3")], [
-          input_component.element(
-            type_: "text",
-            label: "E-mail",
-            value: model.email,
-            on_change: UserChangedEmailField,
-            error: model.email,
-            disabled: False,
-            attributes: [],
-          ),
-          input_component.element(
-            type_: "password",
-            label: "Password",
-            value: model.password,
-            on_change: UserChangedPasswordField,
-            error: "",
-            disabled: False,
-            attributes: [],
-          ),
-          button_view.button(
-            variant: button_view.Primary,
-            disabled: False,
-            attributes: [],
-            children: [
-              html.text("Connect"),
-            ],
-          ),
-        ]),
-      ]),
-      html.div([attribute.class("flex flex-col gap-3")], [
-        button_view.a(
-          variant: button_view.Secondary,
-          disabled: False,
-          attributes: [],
-          children: [
-            html.text("Create account"),
+  element.fragment([
+    html.div(
+      [
+        attribute.class("absolute inset-0 flex flex-col overflow-y-auto"),
+        case model.setup_page {
+          Some(_) -> attribute.class("invisible")
+          None -> attribute.none()
+        },
+      ],
+      [
+        html.div(
+          [
+            attribute.class(
+              "mx-auto flex max-w-5xl flex-1 flex-col justify-between gap-4 p-6",
+            ),
+          ],
+          [
+            html.div(
+              [
+                attribute.class(
+                  "flex flex-1 flex-col items-center justify-center",
+                ),
+              ],
+              [
+                html.img([
+                  attribute.class("max-h-128 object-contain"),
+                  attribute.src("/melodink_fulllogo.png"),
+                ]),
+              ],
+            ),
+            html.div([attribute.class("flex flex-1 flex-col gap-1")], [
+              html.h2([attribute.class("text-2xl-medium text-white")], [
+                html.text("Sign in"),
+              ]),
+              html.div([attribute.class("flex flex-1 flex-col gap-3")], [
+                input_component.element(
+                  type_: "text",
+                  label: "E-mail",
+                  value: model.email,
+                  on_change: UserChangedEmailField,
+                  error: model.email,
+                  disabled: False,
+                  attributes: [],
+                ),
+                input_component.element(
+                  type_: "password",
+                  label: "Password",
+                  value: model.password,
+                  on_change: UserChangedPasswordField,
+                  error: "",
+                  disabled: False,
+                  attributes: [],
+                ),
+                button_view.button(
+                  variant: button_view.Primary,
+                  disabled: False,
+                  attributes: [],
+                  children: [
+                    html.text("Connect"),
+                  ],
+                ),
+              ]),
+            ]),
+            html.div([attribute.class("flex flex-col gap-3")], [
+              button_view.a(
+                variant: button_view.Secondary,
+                disabled: False,
+                attributes: [],
+                children: [
+                  html.text("Create account"),
+                ],
+              ),
+              button_view.a(
+                variant: button_view.Secondary,
+                disabled: False,
+                attributes: [
+                  route.href(route.Setup),
+                ],
+                children: [
+                  html.text("Change setup"),
+                ],
+              ),
+            ]),
           ],
         ),
-        button_view.a(
-          variant: button_view.Secondary,
-          disabled: False,
-          attributes: [],
-          children: [
-            html.text("Change server"),
+      ],
+    ),
+    case model.setup_page {
+      None -> element.none()
+      Some(setup_page) ->
+        html.div(
+          [
+            attribute.class(
+              "app-background absolute inset-0 flex flex-col overflow-y-auto",
+            ),
           ],
-        ),
-      ]),
-    ],
-  )
+          [
+            setup_page.view(setup_page) |> element.map(SetupPageSentMsg),
+          ],
+        )
+    },
+  ])
 }
