@@ -6,6 +6,8 @@ target = "javascript"
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 lustre = ">= 5.7.1 and < 6.0.0"
 youid = { git = "https://github.com/gungun974/youid.git", ref = "web" }
+rsvp = ">= 2.0.0 and < 3.0.0"
+valid = ">= 5.3.0 and < 6.0.0"
 
 [dev_dependencies]
 lustre_dev_tools = ">= 2.4.0 and < 3.0.0"

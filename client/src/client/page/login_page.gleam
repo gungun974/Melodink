@@ -1,15 +1,19 @@
+import client/auth
 import client/form/input_component
 import client/navigate
 import client/page/setup_page
 import client/route.{type Route}
 import client/view/button_view
+import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/uri
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import valid
 
 //! MAIN ------------------------------------------------------------------------
 
@@ -21,7 +25,9 @@ pub fn start() -> Nil {
     Error(_) -> route.Login
   }
 
-  let assert Ok(_) = lustre.start(app, "#app", route)
+  let server_url = auth.fetch_server_url() |> option.from_result()
+
+  let assert Ok(_) = lustre.start(app, "#app", #(route, server_url))
 
   Nil
 }
@@ -29,28 +35,63 @@ pub fn start() -> Nil {
 //! MODEL -----------------------------------------------------------------------
 
 type Model {
-  Model(email: String, password: String, setup_page: Option(setup_page.Model))
+  Model(
+    form_data: FormData,
+    errors: List(Field),
+    form_dirty: Bool,
+    server_url: Option(String),
+    setup_page: Option(setup_page.Model),
+  )
 }
 
-fn init(route: Route) -> #(Model, Effect(Msg)) {
-  let #(setup_page, setup_page_effect) = case route {
-    route.Setup -> {
-      let #(setup_page, setup_page_effect) = setup_page.init()
+type Field {
+  FieldEmail(error: String)
+  FieldPassword(error: String)
+}
+
+type FormData {
+  FormData(email: String, password: String)
+}
+
+fn init(args: #(Route, Option(String))) -> #(Model, Effect(Msg)) {
+  let #(route, server_url) = args
+
+  let #(setup_page, setup_page_effect) = case route, server_url {
+    route.Setup, _ | _, None -> {
+      let #(setup_page, setup_page_effect) = setup_page.init(server_url != None)
       #(Some(setup_page), effect.map(setup_page_effect, SetupPageSentMsg))
     }
-    _ -> #(None, effect.none())
+    _, _ -> #(None, effect.none())
   }
 
   #(
-    Model(email: "", password: "", setup_page:),
+    Model(
+      form_data: FormData(email: "", password: ""),
+      errors: [],
+      form_dirty: False,
+      server_url:,
+      setup_page:,
+    ),
     effect.batch([
-      navigate.init(NavigatorSentOperation),
+      navigate.init(fn(operation) {
+        NavigatorSentOperation(
+          operation:,
+          server_url: auth.fetch_server_url() |> option.from_result(),
+        )
+      }),
       setup_page_effect,
-      case route {
-        route.Setup | route.Login | route.Register -> {
+      case route, server_url {
+        route.Setup, _ -> {
           effect.none()
         }
-        _ -> {
+        _, None -> {
+          let assert Ok(uri) = uri.parse(route.path(route.Setup))
+          navigate.commit(navigate.Replace(uri), "")
+        }
+        route.Login, _ | route.Register, _ -> {
+          effect.none()
+        }
+        _, _ -> {
           let assert Ok(uri) = uri.parse(route.path(route.Login))
           navigate.commit(navigate.Replace(uri), "")
         }
@@ -61,8 +102,15 @@ fn init(route: Route) -> #(Model, Effect(Msg)) {
 
 //! UPDATE ----------------------------------------------------------------------
 
+fn form_validator(_input: FormData) -> #(Nil, List(Field)) {
+  valid.ok(Nil)
+}
+
 type Msg {
-  NavigatorSentOperation(navigate.Operation)
+  NavigatorSentOperation(
+    operation: navigate.Operation,
+    server_url: Option(String),
+  )
   SetupPageSentMsg(msg: setup_page.Msg)
 
   UserChangedEmailField(String)
@@ -71,27 +119,43 @@ type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    NavigatorSentOperation(operation) -> {
+    NavigatorSentOperation(operation:, server_url:) -> {
       let route = route.parse(operation.url)
 
-      let route_effect = case operation {
-        navigate.Replace(..) | navigate.Push(..) ->
-          navigate.commit(operation, "")
-        _ -> effect.none()
+      let #(route, route_effect) = case operation {
+        navigate.Push(..) | navigate.Replace(..) ->
+          case route, server_url {
+            route.Setup, _ -> #(route, navigate.commit(operation, ""))
+            _, None -> {
+              let assert Ok(uri) = uri.parse(route.path(route.Setup))
+              #(route.Setup, navigate.commit(navigate.Replace(uri), ""))
+            }
+            _, _ -> #(route, navigate.commit(operation, ""))
+          }
+        navigate.Forward(..) | navigate.Back(..) ->
+          case route, server_url {
+            route.Setup, _ -> #(route, effect.none())
+            _, None -> {
+              let assert Ok(uri) = uri.parse(route.path(route.Setup))
+              #(route.Setup, navigate.commit(navigate.Replace(uri), ""))
+            }
+            _, _ -> #(route, effect.none())
+          }
       }
 
       case route {
         route.Setup -> {
-          let #(setup_page, setup_page_effect) = setup_page.init()
+          let #(setup_page, setup_page_effect) =
+            setup_page.init(server_url != None)
           #(
-            Model(..model, setup_page: Some(setup_page)),
+            Model(..model, server_url:, setup_page: Some(setup_page)),
             effect.batch([
               route_effect,
               effect.map(setup_page_effect, SetupPageSentMsg),
             ]),
           )
         }
-        _ -> #(Model(..model, setup_page: None), route_effect)
+        _ -> #(Model(..model, server_url:, setup_page: None), route_effect)
       }
     }
     SetupPageSentMsg(msg:) -> {
@@ -109,17 +173,34 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
     }
 
-    UserChangedEmailField(email) -> #(Model(..model, email:), effect.none())
-    UserChangedPasswordField(password) -> #(
-      Model(..model, password:),
-      effect.none(),
-    )
+    UserChangedEmailField(email) ->
+      update_form_data(model, fn(form_data) { FormData(..form_data, email:) })
+
+    UserChangedPasswordField(password) ->
+      update_form_data(model, fn(form_data) { FormData(..form_data, password:) })
   }
+}
+
+fn update_form_data(
+  model: Model,
+  updater: fn(FormData) -> FormData,
+) -> #(Model, Effect(msg)) {
+  let form_data = updater(model.form_data)
+
+  let errors =
+    valid.validate(form_data, form_validator) |> result.unwrap_error([])
+
+  #(Model(..model, form_data:, errors:), effect.none())
 }
 
 //! VIEW ------------------------------------------------------------------------
 
 fn view(model: Model) -> Element(Msg) {
+  let errors = case model.form_dirty {
+    True -> model.errors
+    False -> []
+  }
+
   element.fragment([
     html.div(
       [
@@ -158,18 +239,30 @@ fn view(model: Model) -> Element(Msg) {
                 input_component.element(
                   type_: "text",
                   label: "E-mail",
-                  value: model.email,
+                  value: model.form_data.email,
                   on_change: UserChangedEmailField,
-                  error: model.email,
+                  error: list.find_map(errors, fn(x) {
+                    case x {
+                      FieldEmail(error:) -> Ok(error)
+                      _ -> Error(Nil)
+                    }
+                  })
+                    |> result.unwrap(""),
                   disabled: False,
                   attributes: [],
                 ),
                 input_component.element(
                   type_: "password",
                   label: "Password",
-                  value: model.password,
+                  value: model.form_data.password,
                   on_change: UserChangedPasswordField,
-                  error: "",
+                  error: list.find_map(errors, fn(x) {
+                    case x {
+                      FieldPassword(error:) -> Ok(error)
+                      _ -> Error(Nil)
+                    }
+                  })
+                    |> result.unwrap(""),
                   disabled: False,
                   attributes: [],
                 ),
