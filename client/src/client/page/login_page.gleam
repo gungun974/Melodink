@@ -16,11 +16,14 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
+import t.{type Locale}
 import valid
 
 //! MAIN ------------------------------------------------------------------------
 
 pub fn start() -> Nil {
+  let locale = t.auto_()
+
   let app = lustre.application(init, update, view)
 
   let route = case navigate.initial_uri() {
@@ -30,7 +33,7 @@ pub fn start() -> Nil {
 
   let server_url = auth.fetch_server_url() |> option.from_result()
 
-  let assert Ok(_) = lustre.start(app, "#app", #(route, server_url))
+  let assert Ok(_) = lustre.start(app, "#app", #(route, server_url, locale))
 
   Nil
 }
@@ -39,6 +42,7 @@ pub fn start() -> Nil {
 
 type Model {
   Model(
+    locale: Locale,
     form_data: FormData,
     errors: List(Field),
     form_dirty: Bool,
@@ -56,8 +60,8 @@ type FormData {
   FormData(email: String, password: String)
 }
 
-fn init(args: #(Route, Option(String))) -> #(Model, Effect(Msg)) {
-  let #(route, server_url) = args
+fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
+  let #(route, server_url, locale) = args
 
   let #(setup_page, setup_page_effect) = case route, server_url {
     route.Setup, _ | _, None -> {
@@ -74,6 +78,7 @@ fn init(args: #(Route, Option(String))) -> #(Model, Effect(Msg)) {
       form_dirty: False,
       server_url:,
       setup_page:,
+      locale:,
     ),
     effect.batch([
       navigate.init(fn(operation) {
@@ -105,8 +110,35 @@ fn init(args: #(Route, Option(String))) -> #(Model, Effect(Msg)) {
 
 //! UPDATE ----------------------------------------------------------------------
 
-fn form_validator(_input: FormData) -> #(Nil, List(Field)) {
-  valid.ok(Nil)
+fn form_validator(input: FormData, locale: Locale) -> #(FormData, List(Field)) {
+  use _email <- valid.check(
+    input.email,
+    valid.string_is_not_empty(
+      FieldEmail(error: t.validators__field_should_not_be_empty(
+        locale,
+        field: t.general__email(locale),
+      )),
+    )
+      |> valid.then(
+        valid.string_is_email(
+          FieldEmail(error: t.validators__field_should_be_valid_email(
+            locale,
+            field: t.general__email(locale),
+          )),
+        ),
+      ),
+  )
+  use _password <- valid.check(
+    input.password,
+    valid.string_is_not_empty(
+      FieldPassword(error: t.validators__field_should_not_be_empty(
+        locale,
+        field: t.general__password(locale),
+      )),
+    ),
+  )
+
+  valid.ok(input)
 }
 
 type Msg {
@@ -170,7 +202,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         None -> #(model, effect.none())
         Some(setup_page) -> {
           let #(setup_page, setup_page_effect) =
-            setup_page.update(setup_page, msg)
+            setup_page.update(setup_page, msg, model.locale)
 
           #(
             Model(..model, setup_page: Some(setup_page)),
@@ -189,22 +221,22 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserSubmittedForm -> {
       let form_data = model.form_data
 
-      let result = valid.validate(form_data, form_validator)
+      let result = valid.validate(form_data, form_validator(_, model.locale))
 
       case result {
         Error(errors) -> #(
           Model(..model, errors:, form_dirty: True),
           effect.none(),
         )
-        Ok(_) -> #(
+        Ok(result) -> #(
           Model(..model, form_dirty: False),
           api.login(
             case model.server_url {
               Some(url) -> url
               None -> ""
             },
-            model.form_data.email,
-            model.form_data.password,
+            result.email,
+            result.password,
             ApiReturnedLogin,
           ),
         )
@@ -234,7 +266,8 @@ fn update_form_data(
   let form_data = updater(model.form_data)
 
   let errors =
-    valid.validate(form_data, form_validator) |> result.unwrap_error([])
+    valid.validate(form_data, form_validator(_, model.locale))
+    |> result.unwrap_error([])
 
   #(Model(..model, form_data:, errors:), effect.none())
 }
@@ -279,7 +312,7 @@ fn view(model: Model) -> Element(Msg) {
             ),
             html.div([attribute.class("flex flex-1 flex-col gap-1")], [
               html.h2([attribute.class("text-2xl-medium text-white")], [
-                html.text("Sign in"),
+                html.text(t.general__sign_in(model.locale)),
               ]),
               html.form(
                 [
@@ -289,7 +322,7 @@ fn view(model: Model) -> Element(Msg) {
                 [
                   input_component.element(
                     type_: "text",
-                    label: "E-mail",
+                    label: t.general__email_address(model.locale),
                     value: model.form_data.email,
                     on_change: UserChangedEmailField,
                     error: list.find_map(errors, fn(x) {
@@ -304,7 +337,7 @@ fn view(model: Model) -> Element(Msg) {
                   ),
                   input_component.element(
                     type_: "password",
-                    label: "Password",
+                    label: t.general__password(model.locale),
                     value: model.form_data.password,
                     on_change: UserChangedPasswordField,
                     error: list.find_map(errors, fn(x) {
@@ -322,7 +355,7 @@ fn view(model: Model) -> Element(Msg) {
                     disabled: False,
                     attributes: [],
                     children: [
-                      html.text("Connect"),
+                      html.text(t.actions__login(model.locale)),
                     ],
                   ),
                 ],
@@ -334,7 +367,7 @@ fn view(model: Model) -> Element(Msg) {
                 disabled: False,
                 attributes: [],
                 children: [
-                  html.text("Create account"),
+                  html.text(t.actions__create_account(model.locale)),
                 ],
               ),
               button_view.a(
@@ -344,7 +377,7 @@ fn view(model: Model) -> Element(Msg) {
                   route.href(route.Setup),
                 ],
                 children: [
-                  html.text("Change setup"),
+                  html.text(t.actions__change_server(model.locale)),
                 ],
               ),
             ]),
@@ -362,7 +395,8 @@ fn view(model: Model) -> Element(Msg) {
             ),
           ],
           [
-            setup_page.view(setup_page) |> element.map(SetupPageSentMsg),
+            setup_page.view(setup_page, model.locale)
+            |> element.map(SetupPageSentMsg),
           ],
         )
     },

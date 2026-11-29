@@ -8,11 +8,14 @@ import client/view/button_view
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
+import gleam/string
+import gleam/uri
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
+import t.{type Locale}
 import valid
 
 //! MODEL -----------------------------------------------------------------------
@@ -48,13 +51,43 @@ pub fn init(can_back: Bool) -> #(Model, Effect(Msg)) {
 
 //! UPDATE ----------------------------------------------------------------------
 
-fn form_validator(input: FormData) -> #(Nil, List(Field)) {
-  use _ <- valid.check(
+fn form_validator(input: FormData, locale: Locale) -> #(FormData, List(Field)) {
+  use _url <- valid.check(
     input.url,
-    valid.string_is_not_empty(FieldUrl(error: "todo")),
+    valid.string_is_not_empty(
+      FieldUrl(error: t.validators__field_should_be_filled(
+        locale,
+        field: t.general__host(locale),
+      )),
+    )
+      |> valid.then(
+        valid.is_ok(
+          "",
+          fn(value) {
+            case uri.parse(value) {
+              Ok(uri.Uri(scheme: Some(scheme), host: Some(host), ..)) ->
+                case scheme, host {
+                  "http", h | "https", h if h != "" -> Ok(value)
+                  _, _ -> Error(Nil)
+                }
+              _ ->
+                case uri.parse("https://" <> value) {
+                  Ok(uri.Uri(host: Some(host), ..)) if host != "" -> Ok(value)
+                  _ -> Error(Nil)
+                }
+            }
+          },
+          fn(_) {
+            FieldUrl(error: t.validators__field_should_be_a_valid_url(
+              locale,
+              field: t.general__host(locale),
+            ))
+          },
+        ),
+      ),
   )
 
-  valid.ok(Nil)
+  valid.ok(input)
 }
 
 pub opaque type Msg {
@@ -67,26 +100,26 @@ pub opaque type Msg {
   BrowserSavedServer
 }
 
-pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
+pub fn update(model: Model, msg: Msg, locale: Locale) -> #(Model, Effect(Msg)) {
   case msg {
     UserClickedBack -> #(model, navigate.back(1))
 
     UserUpdatedUrlField(url) ->
-      update_form_data(model, fn(_form_data) { FormData(url:) })
+      update_form_data(model, fn(_form_data) { FormData(url:) }, locale)
 
     UserSubmittedForm -> {
       let form_data = model.form_data
 
-      let result = valid.validate(form_data, form_validator)
+      let result = valid.validate(form_data, form_validator(_, locale))
 
       case result {
         Error(errors) -> #(
           Model(..model, errors:, form_dirty: True),
           effect.none(),
         )
-        Ok(_) -> #(
+        Ok(result) -> #(
           Model(..model, form_dirty: False),
-          api.check_server_compatibility(model.form_data.url, ApiCheckedServer),
+          api.check_server_compatibility(result.url, ApiCheckedServer),
         )
       }
     }
@@ -109,18 +142,20 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 fn update_form_data(
   model: Model,
   updater: fn(FormData) -> FormData,
+  locale: Locale,
 ) -> #(Model, Effect(msg)) {
   let form_data = updater(model.form_data)
 
   let errors =
-    valid.validate(form_data, form_validator) |> result.unwrap_error([])
+    valid.validate(form_data, form_validator(_, locale))
+    |> result.unwrap_error([])
 
   #(Model(..model, form_data:, errors:), effect.none())
 }
 
 //! VIEW ------------------------------------------------------------------------
 
-pub fn view(model: Model) -> Element(Msg) {
+pub fn view(model: Model, locale: Locale) -> Element(Msg) {
   let errors = case model.form_dirty {
     True -> model.errors
     False -> []
@@ -128,7 +163,7 @@ pub fn view(model: Model) -> Element(Msg) {
 
   element.fragment([
     app_bar_view.element(
-      title: "Change server",
+      title: t.actions__change_server(locale),
       back: case model.can_back {
         True -> Some(UserClickedBack)
         False -> None
@@ -144,7 +179,7 @@ pub fn view(model: Model) -> Element(Msg) {
       [
         html.div([attribute.class("flex flex-1 flex-col gap-1")], [
           html.h2([attribute.class("text-2xl-medium text-white")], [
-            html.text("Connect to server"),
+            html.text(t.general__connect_to_server(locale)),
           ]),
           html.form(
             [
@@ -154,7 +189,7 @@ pub fn view(model: Model) -> Element(Msg) {
             [
               input_component.element(
                 type_: "text",
-                label: "Host",
+                label: t.general__host(locale),
                 value: model.form_data.url,
                 on_change: UserUpdatedUrlField,
                 error: list.find_map(errors, fn(x) {
@@ -174,7 +209,7 @@ pub fn view(model: Model) -> Element(Msg) {
                   attribute.type_("submit"),
                 ],
                 children: [
-                  html.text("Connect"),
+                  html.text(t.actions__connect(locale)),
                 ],
               ),
             ],

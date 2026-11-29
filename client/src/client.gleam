@@ -14,12 +14,15 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
+import t.{type Locale}
 import youid/uuid
 
 //! MAIN ------------------------------------------------------------------------
 
 pub fn main() {
   theme.apply(theme.cyan)
+
+  let locale = t.auto_()
 
   case auth.fetch_server_url(), auth.fetch_logged_user() {
     Ok(server_url), Ok(_user) -> {
@@ -30,7 +33,7 @@ pub fn main() {
 
       let app = lustre.application(init, update, view)
 
-      let assert Ok(_) = lustre.start(app, "#app", #(server_url, route))
+      let assert Ok(_) = lustre.start(app, "#app", #(server_url, route, locale))
 
       Nil
     }
@@ -46,18 +49,19 @@ type Model {
     route: Route,
     pages: List(#(String, Page)),
     forward_pages: List(#(String, Page)),
+    locale: Locale,
   )
 }
 
-fn init(args: #(String, Route)) -> #(Model, Effect(Msg)) {
-  let #(server_url, route) = args
+fn init(args: #(String, Route, Locale)) -> #(Model, Effect(Msg)) {
+  let #(server_url, route, locale) = args
 
-  let ctx = Context(current_route: route)
+  let ctx = Context(current_route: route, locale:)
 
   let #(page, page_effect) = new_page(page.init(ctx, route))
 
   #(
-    Model(server_url:, route:, pages: [page], forward_pages: []),
+    Model(server_url:, route:, pages: [page], forward_pages: [], locale:),
     effect.batch([
       navigate.init(NavigatorSentOperation),
       page_effect,
@@ -102,7 +106,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         False ->
           case operation {
             navigate.Push(..) -> {
-              let ctx = Context(current_route: route)
+              let ctx = Context(current_route: route, locale: model.locale)
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -125,7 +129,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               )
             }
             navigate.Replace(..) -> {
-              let ctx = Context(current_route: route)
+              let ctx = Context(current_route: route, locale: model.locale)
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -145,7 +149,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               )
             }
             navigate.Forward(page_id:, ..) -> {
-              let ctx = Context(current_route: route)
+              let ctx = Context(current_route: route, locale: model.locale)
 
               case list.key_pop(model.forward_pages, page_id) {
                 Ok(#(page, forward_pages)) -> {
@@ -170,7 +174,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               }
             }
             navigate.Back(page_id:, ..) -> {
-              let ctx = Context(current_route: route)
+              let ctx = Context(current_route: route, locale: model.locale)
 
               case model.pages {
                 [] -> #(model, effect.none())
@@ -222,7 +226,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     PageSentMsg(id:, msg:) -> {
       case list.key_find(model.pages, id) {
         Ok(page) -> {
-          let ctx = Context(current_route: model.route)
+          let ctx = Context(current_route: model.route, locale: model.locale)
 
           let #(page, page_effect) = page.update(ctx, page, msg)
 
@@ -235,7 +239,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
     }
     UninitPageSentMsg(page:, msg:) -> {
-      let ctx = Context(current_route: model.route)
+      let ctx = Context(current_route: model.route, locale: model.locale)
 
       let #(page, page_effect) = page.update(ctx, page, msg)
 
@@ -288,7 +292,7 @@ fn find_page_loop(
 }
 
 fn view(model: Model) -> Element(Msg) {
-  let ctx = Context(current_route: model.route)
+  let ctx = Context(current_route: model.route, locale: model.locale)
 
   let pages = model.pages
   let forward_pages = model.forward_pages

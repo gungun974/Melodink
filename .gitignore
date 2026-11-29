@@ -13,3 +13,5 @@ client/.lustre
 client/dist
 client/.dev-cert.pem
 client/.dev-cert-key.pem
+client/src/t.gleam
+client/src/t_ffi.mjs

@@ -1,0 +1,357 @@
+---
+locale: "English"
+
+general:
+  default: "Default"
+  search: "Search"
+  filter: "Filter"
+  import: "Import"
+  imports: "Imports"
+  never: "Never"
+  edit: "Edit"
+  duplicate: "Duplicate"
+  delete: "Delete"
+  settings: "Settings"
+  offline: "Offline"
+  online: "Online"
+  error: "Error"
+  unknown: "Unknown"
+  sort: "Sort"
+  confirm: "Confirm"
+  cancel: "Cancel"
+  properties: "Properties"
+  status: "Status"
+  device_id: "Device ID"
+  host: "Host"
+  user: "User"
+  network: "Network"
+  appearance: "Appearance"
+  theme: "Theme"
+  playing: "Playing"
+  audio_quality: "Audio Quality"
+  tracking: "Tracking"
+  download: "Download"
+  basic: "Basic"
+  lyrics: "Lyrics"
+  details: "Details"
+  save: "Save"
+  select: "Select"
+  select_albums: "Select albums"
+  select_artists: "Select artists"
+  create: "Create"
+  name: "Name"
+  description: "Description"
+  date: "Date"
+  year: "Year"
+  composer: "Composer"
+  comment: "Comment"
+  queue: "Queue"
+  next: "Next"
+  history: "History"
+  score: "Score"
+  sign_in: "Sign in"
+  username: "Username"
+  email: "E-mail"
+  email_address: "E-mail Address"
+  password: "Password"
+  confirm_password: "Confirm password"
+  connect_to_server: "Connect to server"
+  and: "and"
+  equalizer: "Equalizer"
+
+  now_playing: "Now playing"
+  next_in_queue: "Next in Queue"
+  queue_is_empty: "Queue is empty"
+
+  playing_from_all_tracks: "Playing from all Tracks"
+  playing_from_history: "Playing from History"
+
+  advanced_scan: "Advanced scan"
+  scan: "Scan"
+
+  wifi_streaming: "WiFi streaming"
+  cellular_streaming: "Cellular streaming"
+  download_quality: "Download quality"
+
+  album: "Album"
+  albums: "Albums"
+  edit_album: "Edit album \"{name}\""
+
+  playlist: "Playlist"
+  playlists: "Playlists"
+  new_playlist: "New playlist"
+  edit_playlist: "Edit playlist \"{name}\""
+
+  new_album: "New album"
+  new_artist: "New artist"
+
+  tracks: "Tracks"
+
+  genre: "Genre"
+  genres: "Genres"
+
+  artist: "Artist"
+  album_artist: "Album Artist"
+  track_artist: "Track Artist"
+
+  artists: "Artists"
+  album_artists: "Album Artists"
+  track_artists: "Track Artists"
+
+  artist_appeared_in: "Appeared in"
+  artist_has_role: "Has role in"
+
+  edit_track: "Edit \"{title}\""
+
+  track_nb:
+    one: "{n} Track"
+    other: "{n} Tracks"
+
+  track_title: "Title"
+  last_played: "Last played"
+  played_count: "Count"
+  date_added: "Date added"
+  quality: "Quality"
+  duration: "Duration"
+
+  track_number: "Track number"
+  total_tracks: "Total tracks"
+
+  track_disc: "Track disc"
+  total_discs: "Total discs"
+
+  tags_format: "Tags format"
+  file_type: "File type"
+  file_signature: "File signature"
+
+  music_brainz_release_id: "MusicBrainz Release Id"
+  music_brainz_track_id: "MusicBrainz Track Id"
+  music_brainz_recording_id: "MusicBrainz Recording Id"
+
+  debug: "Debug"
+
+settings:
+  dynamic_background_colors: "Dynamic background colors based on the current track"
+  desktop_player_bar_position: "Desktop Player bar position"
+  remember_loop_and_shuffle_across_restarts: "Remember loop and shuffle across restarts"
+  auto_scroll_view_to_current_track: "Auto scroll view to current track"
+  enable_history_tracking: "Enable history tracking"
+  share_all_history_tracking_to_server: "Share all history tracking to server"
+
+  replace_only_empty_fields: "Replace only Empty Fields"
+  scoring_system: "Scoring system"
+  show_player_debug_overlay: "Show player debug overlay"
+
+themes:
+  default: "@:general.default"
+  dark: "Dark"
+  purple: "Purple"
+  cyan: "Cyan"
+  grey: "Grey"
+
+positions:
+  top: "Top"
+  side: "Side"
+  bottom: "Bottom"
+  center: "Center"
+
+scoring_system:
+  none: "None"
+  like: "Like"
+  stars: "5 Stars"
+
+audio_qualities:
+  low: "Low - Opus VBR 96 kbps"
+  medium: "Medium - Opus VBR 128 kbps"
+  high: "High - Opus VBR 320 kbps"
+  lossless: "Lossless"
+  source: "Source"
+
+
+sorting:
+  newest: "Newest"
+  oldest: "Oldest"
+
+  albums_az: "Albums (A-Z)"
+  albums_za: "Albums (Z-A)"
+
+  artists_az: "Artists (A-Z)"
+  artists_za: "Artists (Z-A)"
+
+actions:
+  view_all: "View all"
+  remove_all: "Remove all"
+
+  add_file_or_files: "Add file(s)"
+
+  add_to_queue: "Add to queue"
+  random_add_to_queue: "Add to queue randomly"
+  clear_queue: "Clear queue"
+  add_to_playlist: "Add to playlist"
+  remove_from_playlist: "Remove from this playlist"
+  new_playlist: "New playlist"
+
+  go_to_album: "Go to album"
+  go_to_artist: "Go to artist"
+
+  export_file_to_device: "Export file to device"
+
+  force_offline: "Force offline"
+  disable_force_offline: "Disable force offline"
+
+  download_all_albums: "Download all albums"
+  remove_all_downloaded_tracks: "Remove all downloaded tracks"
+
+  change_cover: "Change Cover"
+  remove_cover: "Remove Cover"
+
+  change_audio: "Change Audio"
+  scan_metadata: "Scan Metadata"
+
+  import_tracks: "Import new tracks"
+
+  login: "Connect"
+  logout: "Logout"
+  connect: "Connect"
+
+  create_account: "Create account"
+  change_server: "Change server"
+  change_artists: "Change Artists"
+
+  perform_full_sync: "Perform a full sync"
+
+notifications:
+  offline:
+    title: "@:general.offline"
+    message: "You can't perform this action while being offline."
+
+  something_went_wrong:
+    title: "@:general.error"
+    message: "Something went wrong."
+
+  have_been_added_to_queue:
+    message:
+      one: "{n} track have been added to the queue."
+      other: "{n} tracks have been added to the queue."
+
+  playlist_have_been_created:
+    message: "Playlist \"{name}\" have been created."
+
+  playlist_have_been_saved:
+    message: "Playlist \"{name}\" have been saved."
+
+  playlist_cover_have_been_changed:
+    message: "The cover for playlist \"{name}\" have been changed."
+
+  playlist_cover_have_been_removed:
+    message: "The custom cover for playlist \"{name}\" have been removed."
+
+  playlist_have_been_duplicated:
+    message: "The playlist \"{name}\" has been successfully duplicated."
+
+  playlist_have_been_deleted:
+    message: "The playlist \"{name}\" has been successfully deleted."
+
+  playlist_track_have_been_added:
+    message:
+      one: "{n} track have been added to playlist \"{name}\"."
+      other: "{n} tracks have been added to playlist \"{name}\"."
+
+  playlist_track_have_been_removed:
+    message:
+      one: "{n} track have been removed from playlist \"{name}\"."
+      other: "{n} tracks have been removed from playlist \"{name}\"."
+
+  album_have_been_created:
+    message: "Album \"{name}\" have been created."
+
+  album_have_been_saved:
+    message: "Album \"{name}\" have been saved."
+
+  album_have_been_deleted:
+    message: "The album \"{name}\" has been successfully deleted."
+
+  album_cover_have_been_changed:
+    message: "The cover for album \"{name}\" have been changed."
+
+  album_cover_have_been_removed:
+    message: "The custom cover for album \"{name}\" have been removed."
+
+  artist_have_been_created:
+    message: "Artist \"{name}\" have been created."
+
+  artist_have_been_saved:
+    message: "Artist \"{name}\" have been saved."
+
+  exporting_track_start:
+    message: "Start exporting track \"{title}\"."
+
+  exporting_track_end:
+    message: "Finish exporting track \"{title}\"."
+
+  download_all_albums_started:
+    message: "Download for all albums tracks has started."
+
+  all_download_have_been_deleted:
+    message: "All download have been deleted."
+
+  track_have_been_scanned:
+    message:
+      one: "{n} track have been scanned."
+      other: "{n} tracks have been scanned."
+
+  track_scan_end:
+    message: "The scan for track \"{title}\" is complete."
+
+  track_have_been_imported:
+    message:
+      one: "{n} track have been imported."
+      other: "{n} tracks have been imported."
+
+  track_have_been_deleted:
+    message: "Track \"{title}\" have been deleted."
+
+  track_audio_have_been_changed:
+    message: "The audio for track \"{title}\" have been changed."
+
+  track_cover_have_been_changed:
+    message: "The cover for track \"{title}\" have been changed."
+
+  sync_started:
+    message: "Full synchronization has begun"
+
+  sync_ended:
+    message: "Full synchronization has ended"
+
+confirms:
+  title: "Confirm"
+  confirm: "@:general.confirm"
+  cancel: "@:general.cancel"
+  delete: "@:general.delete"
+
+  duplicate_playlist: "Would you like to duplicate this playlist ?"
+  delete_playlist: "Would you like to delete this playlist ?"
+
+  delete_album: "Would you like to delete this album ?"
+
+  download_all_albums: |
+    Would you like to download all tracks ?\n
+    This can be a slow process depending on the size of your library.
+
+  delete_all_downloaded_tracks: "Would you like to delete all downloaded tracks ?"
+
+  delete_track: "Would you like to delete this track ?"
+
+  remove_custom_cover: "Would you like to remove the custom cover ?"
+
+validators:
+  field_should_not_be_empty: "{field} should not be empty."
+  field_should_be_int: "{field} should be an integer."
+  field_should_be_greater_or_equal: "{field} should be {n} or greater."
+  field_should_be_greater_or_equal_zero: "{field} should be zero or greater."
+  field_should_be_valid_email: "{field} should contain a valid email address."
+  password_dont_match: "Passwords do not match second one"
+  field_must_be_at_least: "{field} must be at least {n} characters long"
+  field_must_not_exceed: "{field} must not exceed {n} characters"
+  field_should_be_filled: "{field} should be filled"
+  field_should_be_a_valid_url: "{field} should be a valid url"

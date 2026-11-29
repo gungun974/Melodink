@@ -1,0 +1,356 @@
+---
+locale: "Français"
+
+general:
+  default: "Défaut"
+  search: "Recherche"
+  filter: "Filtrer"
+  import: "Importer"
+  imports: "Importations"
+  never: "Jamais"
+  edit: "Modifier"
+  duplicate: "Dupliquer"
+  delete: "Supprimer"
+  settings: "Paramètres"
+  offline: "Hors ligne"
+  online: "En ligne"
+  error: "Erreur"
+  unknown: "Inconnu"
+  sort: "Trier"
+  confirm: "Confirmer"
+  cancel: "Annuler"
+  properties: "Propriétés"
+  status: "Statut"
+  device_id: "ID de l'appareil"
+  host: "Hôte"
+  user: "Utilisateur"
+  network: "Réseau"
+  appearance: "Apparence"
+  theme: "Thème"
+  playing: "Lecture"
+  audio_quality: "Qualité audio"
+  tracking: "Suivi"
+  download: "Télécharger"
+  basic: "De base"
+  lyrics: "Paroles"
+  details: "Détails"
+  save: "Enregistrer"
+  select: "Sélectionner"
+  select_albums: "Sélectionner des albums"
+  select_artists: "Sélectionner des artistes"
+  create: "Créer"
+  name: "Nom"
+  description: "Description"
+  date: "Date"
+  year: "Année"
+  composer: "Compositeur"
+  comment: "Commentaire"
+  queue: "File d'attente"
+  next: "Suivant"
+  history: "Historique"
+  score: "Score"
+  sign_in: "Se connecter"
+  username: "Nom d'utilisateur"
+  email: "E-mail"
+  email_address: "Adresse E-mail"
+  password: "Mot de passe"
+  confirm_password: "Mot de passe de confirmation"
+  connect_to_server: "Se connecter au serveur"
+  and: "et"
+  equalizer: "Égaliseur"
+
+  now_playing: "En cours de lecture"
+  next_in_queue: "Suivant dans la file d'attente"
+  queue_is_empty: "La file d'attente est vide"
+
+  playing_from_all_tracks: "Lecture depuis tous les morceaux"
+  playing_from_history: "Lecture depuis l'historique"
+
+  advanced_scan: "Scanne avancée"
+  scan: "Scanne"
+
+  wifi_streaming: "Streaming WiFi"
+  cellular_streaming: "Streaming cellulaire"
+  download_quality: "Qualité de téléchargement"
+
+  album: "Album"
+  albums: "Albums"
+  edit_album: "Modifier l'album \"{name}\""
+
+  playlist: "Playlist"
+  playlists: "Playlists"
+  new_playlist: "Nouvelle playlist"
+  edit_playlist: "Modifier la playlist \"{name}\""
+
+  new_album: "Nouvel album"
+  new_artist: "Nouvel artiste"
+
+  tracks: "Morceaux"
+
+  genre: "Genre"
+  genres: "Genres"
+
+  artist: "Artiste"
+  album_artist: "Artiste de l'album"
+  track_artist: "Artiste du morceau"
+
+  artists: "Artistes"
+  album_artists: "Artistes d'album"
+  track_artists: "Artistes de morceaux"
+
+  artist_appeared_in: "Apparu dans"
+  artist_has_role: "A un rôle dans"
+
+  edit_track: "Modifier \"{title}\""
+
+  track_nb:
+    one: "{n} Morceau"
+    other: "{n} Morceaux"
+
+  track_title: "Titre"
+  last_played: "Dernière lecture"
+  played_count: "Écoute"
+  date_added: "Date ajoutée"
+  quality: "Qualité"
+  duration: "Durée"
+
+  track_number: "Numéro du morceau"
+  total_tracks: "Nombre total de morceaux"
+
+  track_disc: "Disque du morceau"
+  total_discs: "Nombre total de disques"
+
+  tags_format: "Format des tags"
+  file_type: "Type de fichier"
+  file_signature: "Signature du fichier"
+
+  music_brainz_release_id: "Identifiant de sortie MusicBrainz"
+  music_brainz_track_id: "Identifiant de piste MusicBrainz"
+  music_brainz_recording_id: "Identifiant d'enregistrement MusicBrainz"
+
+  debug: "Débogage"
+
+settings:
+  dynamic_background_colors: "Couleurs de fond dynamiques basées sur la piste actuelle"
+  desktop_player_bar_position: "Position de la barre du lecteur en vue ordinateur"
+  remember_loop_and_shuffle_across_restarts: "Se souvenir de la boucle et de l'aléatoire entre les redémarrages"
+  auto_scroll_view_to_current_track: "Faire défiler automatiquement l'écran vers le morceau actuel"
+  enable_history_tracking: "Activer le suivi de l'historique"
+  share_all_history_tracking_to_server: "Partager tout le suivi historique avec le serveur"
+
+  replace_only_empty_fields: "Remplacer uniquement les champs vides"
+  scoring_system: "Système de scorage"
+  show_player_debug_overlay: "Afficher l'overlay de debug du lecteur"
+
+themes:
+  default: "@:general.default"
+  dark: "Sombre"
+  purple: "Violet"
+  cyan: "Cyan"
+  grey: "Gris"
+
+positions:
+  top: "Haut"
+  side: "Côté"
+  bottom: "Bas"
+  center: "Centrer"
+
+scoring_system:
+  none: "Aucun"
+  like: "Cœur"
+  stars: "5 Étoiles"
+
+audio_qualities:
+  low: "Low - Opus VBR 96 kbps"
+  medium: "Medium - Opus VBR 128 kbps"
+  high: "High - Opus VBR 320 kbps"
+  lossless: "Sans perte"
+  source: "Source"
+
+sorting:
+  newest: "Le plus récent"
+  oldest: "Le plus ancien"
+
+  albums_az: "Albums (A-Z)"
+  albums_za: "Albums (Z-A)"
+
+  artists_az: "Artistes (A-Z)"
+  artists_za: "Artistes (Z-A)"
+
+actions:
+  view_all: "Voir tout"
+  remove_all: "Tout supprimer"
+
+  add_file_or_files: "Ajouter un ou des fichiers"
+
+  add_to_queue: "Ajouter à la file d'attente"
+  random_add_to_queue: "Ajouter à la file d'attente aléatoirement"
+  clear_queue: "Vider la fille d'attente"
+  add_to_playlist: "Ajouter à la playlist"
+  remove_from_playlist: "Retirer de cette playlist"
+  new_playlist: "Nouvelle playlist"
+
+  go_to_album: "Aller à l'album"
+  go_to_artist: "Aller à l'artiste"
+
+  export_file_to_device: "Exporter le fichier vers l'appareil"
+
+  force_offline: "Forcer le mode hors ligne"
+  disable_force_offline: "Désactiver le mode hors ligne forcé"
+
+  download_all_albums: "Télécharger tous les albums"
+  remove_all_downloaded_tracks: "Supprimer tous les morceaux téléchargés"
+
+  change_cover: "Changer la couverture"
+  remove_cover: "Supprimer la couverture"
+
+  change_audio: "Changer l'audio"
+  scan_metadata: "Analyser les métadonnées"
+
+  import_tracks: "Importer de nouveaux morceaux"
+
+  login: "Connexion"
+  logout: "Se déconnecter"
+  connect: "Connecter"
+
+  create_account: "Créer un compte"
+  change_server: "Changer de serveur"
+  change_artists: "Changer les artistes"
+
+  perform_full_sync: "Faire une synchronisation complète"
+
+notifications:
+  offline:
+    title: "@:general.offline"
+    message: "Vous ne pouvez pas effectuer cette action en mode hors ligne."
+
+  something_went_wrong:
+    title: "@:general.error"
+    message: "Une erreur est survenue."
+
+  have_been_added_to_queue:
+    message:
+      one: "{n} morceau a été ajouté à la file d'attente."
+      other: "{n} morceaux ont été ajoutés à la file d'attente."
+
+  playlist_have_been_created:
+    message: "La playlist \"{name}\" a été créée."
+
+  playlist_have_been_saved:
+    message: "La playlist \"{name}\" a été enregistrée."
+
+  playlist_cover_have_been_changed:
+    message: "La couverture de la playlist \"{name}\" a été modifiée."
+
+  playlist_cover_have_been_removed:
+    message: "La couverture personnalisée de la playlist \"{name}\" a été supprimée."
+
+  playlist_have_been_duplicated:
+    message: "La playlist \"{name}\" a été dupliquée avec succès."
+
+  playlist_have_been_deleted:
+    message: "La playlist \"{name}\" a été supprimée avec succès."
+
+  playlist_track_have_been_added:
+    message:
+      one: "{n} morceau a été ajouté à la playlist \"{name}\"."
+      other: "{n} morceaux ont été ajoutés à la playlist \"{name}\"."
+
+  playlist_track_have_been_removed:
+    message:
+      one: "{n} morceau a été retiré de la playlist \"{name}\"."
+      other: "{n} morceaux ont été retirés de la playlist \"{name}\"."
+
+  album_have_been_created:
+    message: "L'album \"{name}\" a été créé."
+
+  album_have_been_saved:
+    message: "L'album \"{name}\" a été enregistré."
+
+  album_have_been_deleted:
+    message: "L'album \"{name}\" a été supprimé avec succès."
+
+  album_cover_have_been_changed:
+    message: "La couverture de l'album \"{name}\" a été modifiée."
+
+  album_cover_have_been_removed:
+    message: "La couverture personnalisée de l'album \"{name}\" a été supprimée."
+
+  artist_have_been_created:
+    message: "L'artiste \"{name}\" a été créé."
+
+  artist_have_been_saved:
+    message: "L'artiste \"{name}\" a été enregistré."
+
+  exporting_track_start:
+    message: "Exportation du morceau \"{title}\" commencée."
+
+  exporting_track_end:
+    message: "Exportation du morceau \"{title}\" terminée."
+
+  download_all_albums_started:
+    message: "Le téléchargement de tous les morceaux des albums a commencé."
+
+  all_download_have_been_deleted:
+    message: "Tous les téléchargements ont été supprimés."
+
+  track_have_been_scanned:
+    message:
+      one: "{n} morceau a été analysé."
+      other: "{n} morceaux ont été analysés."
+
+  track_scan_end:
+    message: "L'analyse du morceau \"{title}\" est terminée."
+
+  track_have_been_imported:
+    message:
+      one: "{n} morceau a été importé."
+      other: "{n} morceaux ont été importés."
+
+  track_have_been_deleted:
+    message: "Le morceau \"{title}\" a été supprimé."
+
+  track_audio_have_been_changed:
+    message: "L'audio du morceau \"{title}\" a été modifié."
+
+  track_cover_have_been_changed:
+    message: "La couverture du morceau \"{title}\" a été modifiée."
+
+  sync_started:
+    message: "La synchronisation complète a commencé"
+
+  sync_ended:
+    message: "La synchronisation complète est terminée"
+
+confirms:
+  title: "Confirmer"
+  confirm: "@:general.confirm"
+  cancel: "@:general.cancel"
+  delete: "@:general.delete"
+
+  duplicate_playlist: "Souhaitez-vous dupliquer cette playlist ?"
+  delete_playlist: "Souhaitez-vous supprimer cette playlist ?"
+
+  delete_album: "Souhaitez-vous supprimer cet album ?"
+
+  download_all_albums: |
+    Souhaitez-vous télécharger tous les morceaux ?\n
+    Cela peut être un processus long en fonction de la taille de votre bibliothèque.
+
+  delete_all_downloaded_tracks: "Souhaitez-vous supprimer tous les morceaux téléchargés ?"
+
+  delete_track: "Souhaitez-vous supprimer ce morceau ?"
+
+  remove_custom_cover: "Souhaitez-vous supprimer la couverture personnalisée ?"
+
+validators:
+  field_should_not_be_empty: "{field} ne doit pas être vide."
+  field_should_be_int: "{field} doit être un entier."
+  field_should_be_greater_or_equal: "{field} doit être {n} ou plus."
+  field_should_be_greater_or_equal_zero: "{field} doit être zéro ou plus."
+  field_should_be_valid_email: "{field} doit contenir une adresse courriel valide."
+  password_dont_match: "Les mots de passe ne correspondent pas"
+  field_must_be_at_least: "{field} doit contenir au moins {n} caractères"
+  field_must_not_exceed: "{field} ne doit pas dépasser {n} caractères"
+  field_should_be_filled: "{field} doit être rempli"
+  field_should_be_a_valid_url: "{field} doit être une URL valide"
