@@ -67,7 +67,8 @@ fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
 
   let #(setup_page, setup_page_effect) = case route, server_url {
     route.Setup, _ | _, None -> {
-      let #(setup_page, setup_page_effect) = setup_page.init(server_url != None)
+      let #(setup_page, setup_page_effect) =
+        setup_page.init(server_url != None, server_url)
       #(Some(setup_page), effect.map(setup_page_effect, SetupPageSentMsg))
     }
     _, _ -> #(None, effect.none())
@@ -188,7 +189,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       case route {
         route.Setup -> {
           let #(setup_page, setup_page_effect) =
-            setup_page.init(server_url != None)
+            setup_page.init(server_url != None, server_url)
           #(
             Model(..model, server_url:, setup_page: Some(setup_page)),
             effect.batch([

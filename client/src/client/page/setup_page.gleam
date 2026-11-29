@@ -7,7 +7,7 @@ import client/view/app_bar_view
 import client/view/button_view
 import client/view/loader_view
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/uri
 import lustre/attribute
@@ -38,11 +38,17 @@ type FormData {
   FormData(url: String)
 }
 
-pub fn init(can_back: Bool) -> #(Model, Effect(Msg)) {
+pub fn init(
+  can_back: Bool,
+  server_url: Option(String),
+) -> #(Model, Effect(Msg)) {
   #(
     Model(
       can_back:,
-      form_data: FormData(url: ""),
+      form_data: FormData(url: case server_url {
+        Some(url) -> url
+        None -> ""
+      }),
       errors: [],
       form_dirty: False,
       is_loading: False,
