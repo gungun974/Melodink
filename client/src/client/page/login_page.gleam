@@ -6,6 +6,7 @@ import client/navigate
 import client/page/setup_page
 import client/route.{type Route}
 import client/view/button_view
+import client/view/loader_view
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -47,6 +48,7 @@ type Model {
     errors: List(Field),
     form_dirty: Bool,
     server_url: Option(String),
+    is_loading: Bool,
     setup_page: Option(setup_page.Model),
   )
 }
@@ -73,12 +75,13 @@ fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
 
   #(
     Model(
+      locale:,
       form_data: FormData(email: "", password: ""),
       errors: [],
       form_dirty: False,
       server_url:,
+      is_loading: False,
       setup_page:,
-      locale:,
     ),
     effect.batch([
       navigate.init(fn(operation) {
@@ -229,7 +232,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           effect.none(),
         )
         Ok(result) -> #(
-          Model(..model, form_dirty: False),
+          Model(..model, is_loading: True, form_dirty: False),
           api.login(
             case model.server_url {
               Some(url) -> url
@@ -243,7 +246,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
     }
     ApiReturnedLogin(Ok(#(user, auth))) -> #(
-      model,
+      Model(..model, is_loading: False),
       effect.from(fn(dispatch) {
         case auth.store_logged_user(user, auth) {
           Ok(_) -> dispatch(BrowserSavedAuth)
@@ -251,7 +254,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         }
       }),
     )
-    ApiReturnedLogin(Error(err)) -> todo
+    ApiReturnedLogin(Error(_err)) -> #(
+      Model(..model, is_loading: False),
+      effect.none(),
+    )
     BrowserSavedAuth -> #(model, case uri.parse(route.path(route.Home)) {
       Ok(uri) -> navigate.load(uri)
       Error(_) -> effect.none()
@@ -400,5 +406,7 @@ fn view(model: Model) -> Element(Msg) {
           ],
         )
     },
+    loader_view.element(),
+    loader_view.loader(model.is_loading),
   ])
 }

@@ -5,10 +5,10 @@ import client/navigate
 import client/route
 import client/view/app_bar_view
 import client/view/button_view
+import client/view/loader_view
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
-import gleam/string
 import gleam/uri
 import lustre/attribute
 import lustre/effect.{type Effect}
@@ -26,6 +26,7 @@ pub opaque type Model {
     form_data: FormData,
     errors: List(Field),
     form_dirty: Bool,
+    is_loading: Bool,
   )
 }
 
@@ -44,6 +45,7 @@ pub fn init(can_back: Bool) -> #(Model, Effect(Msg)) {
       form_data: FormData(url: ""),
       errors: [],
       form_dirty: False,
+      is_loading: False,
     ),
     effect.none(),
   )
@@ -118,19 +120,22 @@ pub fn update(model: Model, msg: Msg, locale: Locale) -> #(Model, Effect(Msg)) {
           effect.none(),
         )
         Ok(result) -> #(
-          Model(..model, form_dirty: False),
+          Model(..model, form_dirty: False, is_loading: True),
           api.check_server_compatibility(result.url, ApiCheckedServer),
         )
       }
     }
 
-    ApiCheckedServer(Error(_)) -> todo
     ApiCheckedServer(Ok(server_url)) -> #(
-      model,
+      Model(..model, is_loading: False),
       effect.from(fn(dispatch) {
         auth.store_server_url(server_url)
         dispatch(BrowserSavedServer)
       }),
+    )
+    ApiCheckedServer(Error(_)) -> #(
+      Model(..model, is_loading: False),
+      effect.none(),
     )
     BrowserSavedServer -> #(
       model,
@@ -195,7 +200,6 @@ pub fn view(model: Model, locale: Locale) -> Element(Msg) {
                 error: list.find_map(errors, fn(x) {
                   case x {
                     FieldUrl(error:) -> Ok(error)
-                    _ -> Error(Nil)
                   }
                 })
                   |> result.unwrap(""),
@@ -217,5 +221,6 @@ pub fn view(model: Model, locale: Locale) -> Element(Msg) {
         ]),
       ],
     ),
+    loader_view.loader(model.is_loading),
   ])
 }

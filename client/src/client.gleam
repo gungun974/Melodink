@@ -6,6 +6,7 @@ import client/page.{type Page}
 import client/page/login_page
 import client/route.{type Route}
 import client/theme
+import client/view/loader_view
 import gleam/list
 import gleam/uri
 import lustre
@@ -21,6 +22,8 @@ import youid/uuid
 
 pub fn main() {
   theme.apply(theme.cyan)
+
+  let assert Ok(_) = loader_view.register()
 
   let locale = t.auto_()
 

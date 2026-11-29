@@ -211,3 +211,100 @@ body {
 *:after {
   box-sizing: inherit;
 }
+
+.loader {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  bottom: 0;
+  justify-content: center;
+  left: 0;
+  position: fixed;
+  right: 0;
+  top: 0;
+  z-index: 999;
+}
+
+dialog.app-loader {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: 100dvw;
+  max-height: 100dvh;
+  pointer-events: none;
+  outline: none;
+  transition: opacity 150ms cubic-bezier(0.61, 1, 0.88, 1);
+}
+
+dialog.app-loader.is-hidden {
+  opacity: 0;
+}
+
+dialog.app-loader[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.app-loader::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  transition: opacity 150ms cubic-bezier(0.61, 1, 0.88, 1);
+}
+
+dialog.app-loader.is-hidden::backdrop {
+  opacity: 0;
+}
+
+.spinner {
+  --spinner-size: 6;
+  --line-color: rgba(196, 126, 208, 1);
+  --line-alpha: 0.9;
+  --ring-color: #333;
+  --ring-alpha: 0.8;
+  --ring-size: 8.5;
+  border-radius: 50%;
+
+  font-size: calc(var(--spinner-size) * 1em);
+  height: 1em;
+  width: 1em;
+}
+
+.spinner .line {
+  animation:
+    2156ms spinner-arc ease-in-out infinite,
+    1829ms spinner-rotate linear infinite;
+  fill: none;
+  opacity: var(--line-alpha);
+  stroke: var(--line-color);
+  stroke-linecap: round;
+  stroke-width: var(--ring-size);
+  transform: rotate3d(0, 0, 1, 0deg);
+  transform-origin: 50% 50%;
+}
+
+.spinner .ring {
+  fill: none;
+  opacity: var(--ring-alpha);
+  stroke: var(--ring-color);
+  stroke-width: var(--ring-size);
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate3d(0, 0, 1, 360deg);
+  }
+}
+
+@keyframes spinner-arc {
+  from {
+    stroke-dasharray: 0 150;
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dasharray: 100 150;
+    stroke-dashoffset: -140;
+  }
+}
