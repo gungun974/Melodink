@@ -22,6 +22,7 @@ pub type Route {
   Setup
   Login
   Register
+  Logout
 
   NotFound(uri: Uri)
 }
@@ -48,6 +49,7 @@ pub fn parse(uri: Uri) -> Route {
     ["setup"] -> Setup
     ["login"] -> Login
     ["register"] -> Register
+    ["logout"] -> Logout
 
     _ -> NotFound(uri:)
   }
@@ -75,6 +77,7 @@ pub fn path(route: Route) -> String {
     Setup -> "/setup"
     Login -> "/login"
     Register -> "/register"
+    Logout -> "/logout"
 
     NotFound(_) -> "/404"
   }

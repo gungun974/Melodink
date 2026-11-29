@@ -1,4 +1,6 @@
+import client/api
 import client/auth
+import client/entity
 import client/form/input_component
 import client/navigate
 import client/page/setup_page
@@ -13,6 +15,7 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/event
 import valid
 
 //! MAIN ------------------------------------------------------------------------
@@ -115,6 +118,10 @@ type Msg {
 
   UserChangedEmailField(String)
   UserChangedPasswordField(String)
+
+  UserSubmittedForm
+  ApiReturnedLogin(Result(#(entity.User, auth.Auth), Nil))
+  BrowserSavedAuth
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -178,6 +185,45 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     UserChangedPasswordField(password) ->
       update_form_data(model, fn(form_data) { FormData(..form_data, password:) })
+
+    UserSubmittedForm -> {
+      let form_data = model.form_data
+
+      let result = valid.validate(form_data, form_validator)
+
+      case result {
+        Error(errors) -> #(
+          Model(..model, errors:, form_dirty: True),
+          effect.none(),
+        )
+        Ok(_) -> #(
+          Model(..model, form_dirty: False),
+          api.login(
+            case model.server_url {
+              Some(url) -> url
+              None -> ""
+            },
+            model.form_data.email,
+            model.form_data.password,
+            ApiReturnedLogin,
+          ),
+        )
+      }
+    }
+    ApiReturnedLogin(Ok(#(user, auth))) -> #(
+      model,
+      effect.from(fn(dispatch) {
+        case auth.store_logged_user(user, auth) {
+          Ok(_) -> dispatch(BrowserSavedAuth)
+          Error(_) -> todo
+        }
+      }),
+    )
+    ApiReturnedLogin(Error(err)) -> todo
+    BrowserSavedAuth -> #(model, case uri.parse(route.path(route.Home)) {
+      Ok(uri) -> navigate.load(uri)
+      Error(_) -> effect.none()
+    })
   }
 }
 
@@ -235,46 +281,52 @@ fn view(model: Model) -> Element(Msg) {
               html.h2([attribute.class("text-2xl-medium text-white")], [
                 html.text("Sign in"),
               ]),
-              html.div([attribute.class("flex flex-1 flex-col gap-3")], [
-                input_component.element(
-                  type_: "text",
-                  label: "E-mail",
-                  value: model.form_data.email,
-                  on_change: UserChangedEmailField,
-                  error: list.find_map(errors, fn(x) {
-                    case x {
-                      FieldEmail(error:) -> Ok(error)
-                      _ -> Error(Nil)
-                    }
-                  })
-                    |> result.unwrap(""),
-                  disabled: False,
-                  attributes: [],
-                ),
-                input_component.element(
-                  type_: "password",
-                  label: "Password",
-                  value: model.form_data.password,
-                  on_change: UserChangedPasswordField,
-                  error: list.find_map(errors, fn(x) {
-                    case x {
-                      FieldPassword(error:) -> Ok(error)
-                      _ -> Error(Nil)
-                    }
-                  })
-                    |> result.unwrap(""),
-                  disabled: False,
-                  attributes: [],
-                ),
-                button_view.button(
-                  variant: button_view.Primary,
-                  disabled: False,
-                  attributes: [],
-                  children: [
-                    html.text("Connect"),
-                  ],
-                ),
-              ]),
+              html.form(
+                [
+                  attribute.class("flex flex-1 flex-col gap-3"),
+                  event.on_submit(fn(_) { UserSubmittedForm }),
+                ],
+                [
+                  input_component.element(
+                    type_: "text",
+                    label: "E-mail",
+                    value: model.form_data.email,
+                    on_change: UserChangedEmailField,
+                    error: list.find_map(errors, fn(x) {
+                      case x {
+                        FieldEmail(error:) -> Ok(error)
+                        _ -> Error(Nil)
+                      }
+                    })
+                      |> result.unwrap(""),
+                    disabled: False,
+                    attributes: [],
+                  ),
+                  input_component.element(
+                    type_: "password",
+                    label: "Password",
+                    value: model.form_data.password,
+                    on_change: UserChangedPasswordField,
+                    error: list.find_map(errors, fn(x) {
+                      case x {
+                        FieldPassword(error:) -> Ok(error)
+                        _ -> Error(Nil)
+                      }
+                    })
+                      |> result.unwrap(""),
+                    disabled: False,
+                    attributes: [],
+                  ),
+                  button_view.button(
+                    variant: button_view.Primary,
+                    disabled: False,
+                    attributes: [],
+                    children: [
+                      html.text("Connect"),
+                    ],
+                  ),
+                ],
+              ),
             ]),
             html.div([attribute.class("flex flex-col gap-3")], [
               button_view.a(

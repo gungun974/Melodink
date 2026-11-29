@@ -62,6 +62,7 @@ pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
     route.Setup -> #(Home, effect.none())
     route.Login -> #(Home, effect.none())
     route.Register -> #(Home, effect.none())
+    route.Logout -> #(Home, effect.none())
 
     route.NotFound(uri:) -> #(NotFound(uri), effect.none())
   }

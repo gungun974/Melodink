@@ -1,3 +1,4 @@
+import client/api
 import client/auth
 import client/context.{type Context, Context}
 import client/navigate
@@ -6,6 +7,7 @@ import client/page/login_page
 import client/route.{type Route}
 import client/theme
 import gleam/list
+import gleam/uri
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
@@ -19,8 +21,8 @@ import youid/uuid
 pub fn main() {
   theme.apply(theme.cyan)
 
-  case auth.get_logged_user() {
-    Ok(_user) -> {
+  case auth.fetch_server_url(), auth.fetch_logged_user() {
+    Ok(server_url), Ok(_user) -> {
       let route = case navigate.initial_uri() {
         Ok(uri) -> route.parse(uri)
         Error(_) -> route.Home
@@ -28,11 +30,11 @@ pub fn main() {
 
       let app = lustre.application(init, update, view)
 
-      let assert Ok(_) = lustre.start(app, "#app", route)
+      let assert Ok(_) = lustre.start(app, "#app", #(server_url, route))
 
       Nil
     }
-    Error(_) -> login_page.start()
+    _, _ -> login_page.start()
   }
 }
 
@@ -40,22 +42,29 @@ pub fn main() {
 
 type Model {
   Model(
+    server_url: String,
     route: Route,
     pages: List(#(String, Page)),
     forward_pages: List(#(String, Page)),
   )
 }
 
-fn init(route: Route) -> #(Model, Effect(Msg)) {
+fn init(args: #(String, Route)) -> #(Model, Effect(Msg)) {
+  let #(server_url, route) = args
+
   let ctx = Context(current_route: route)
 
   let #(page, page_effect) = new_page(page.init(ctx, route))
 
   #(
-    Model(route:, pages: [page], forward_pages: []),
+    Model(server_url:, route:, pages: [page], forward_pages: []),
     effect.batch([
       navigate.init(NavigatorSentOperation),
       page_effect,
+      case route == route.Logout {
+        True -> api.logout(server_url, ApiReturnedLogout)
+        False -> effect.none()
+      },
     ]),
   )
 }
@@ -79,125 +88,135 @@ type Msg {
   NavigatorSentOperation(navigate.Operation)
   PageSentMsg(id: String, msg: page.Msg)
   UninitPageSentMsg(page: page.Page, msg: page.Msg)
+  BrowserDeletedAuth
+  ApiReturnedLogout
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
     NavigatorSentOperation(operation) -> {
-      case operation {
-        navigate.Push(url:) -> {
-          let route = route.parse(url)
+      let route = route.parse(operation.url)
 
-          let ctx = Context(current_route: route)
+      case route == route.Logout {
+        True -> #(model, api.logout(model.server_url, ApiReturnedLogout))
+        False ->
+          case operation {
+            navigate.Push(..) -> {
+              let ctx = Context(current_route: route)
 
-          let #(page, page_effect) = new_page(page.init(ctx, route))
+              let #(page, page_effect) = new_page(page.init(ctx, route))
 
-          #(
-            Model(route:, pages: [page, ..model.pages], forward_pages: []),
-            effect.batch([
-              navigate.commit(operation, page.0),
-              page_effect,
-              effect.batch(
-                list.map(model.forward_pages, fn(entry) {
-                  remove_page(ctx, entry.1)
-                }),
-              ),
-            ]),
-          )
-        }
-        navigate.Replace(url:) -> {
-          let route = route.parse(url)
-
-          let ctx = Context(current_route: route)
-
-          let #(page, page_effect) = new_page(page.init(ctx, route))
-
-          #(
-            Model(..model, route:, pages: case model.pages {
-              [] -> [page]
-              [_, ..pages] -> [page, ..pages]
-            }),
-            effect.batch([
-              navigate.commit(operation, page.0),
-              page_effect,
-              case model.pages {
-                [] -> effect.none()
-                [page, ..] -> remove_page(ctx, page.1)
-              },
-            ]),
-          )
-        }
-        navigate.Forward(url:, page_id:) -> {
-          let route = route.parse(url)
-
-          let ctx = Context(current_route: route)
-
-          case list.key_pop(model.forward_pages, page_id) {
-            Ok(#(page, forward_pages)) -> {
               #(
                 Model(
+                  ..model,
                   route:,
-                  pages: [#(page_id, page), ..model.pages],
-                  forward_pages:,
+                  pages: [page, ..model.pages],
+                  forward_pages: [],
                 ),
-                effect.none(),
-              )
-            }
-            Error(_) -> {
-              let #(page, page_effect) = new_page(page.init(ctx, route))
-
-              #(
-                Model(..model, route:, pages: [page, ..model.pages]),
-                page_effect,
-              )
-            }
-          }
-        }
-        navigate.Back(url:, page_id:) -> {
-          let route = route.parse(url)
-
-          let ctx = Context(current_route: route)
-
-          case model.pages {
-            [] -> #(model, effect.none())
-            [current_page] -> {
-              let #(page, page_effect) = new_page(page.init(ctx, route))
-
-              #(
-                Model(route:, pages: [page], forward_pages: [
-                  current_page,
-                  ..model.forward_pages
-                ]),
-                page_effect,
-              )
-            }
-            [current_page, previous_page, ..pages]
-              if previous_page.0 == page_id
-            -> {
-              #(
-                Model(route:, pages: [previous_page, ..pages], forward_pages: [
-                  current_page,
-                  ..model.forward_pages
-                ]),
-                effect.none(),
-              )
-            }
-            [current_page, previous_page, ..pages] -> {
-              let #(page, page_effect) = new_page(page.init(ctx, route))
-
-              #(
-                Model(route:, pages: [page, ..pages], forward_pages: [
-                  current_page,
-                  ..model.forward_pages
-                ]),
                 effect.batch([
+                  navigate.commit(operation, page.0),
                   page_effect,
-                  remove_page(ctx, previous_page.1),
+                  effect.batch(
+                    list.map(model.forward_pages, fn(entry) {
+                      remove_page(ctx, entry.1)
+                    }),
+                  ),
                 ]),
               )
             }
+            navigate.Replace(..) -> {
+              let ctx = Context(current_route: route)
+
+              let #(page, page_effect) = new_page(page.init(ctx, route))
+
+              #(
+                Model(..model, route:, pages: case model.pages {
+                  [] -> [page]
+                  [_, ..pages] -> [page, ..pages]
+                }),
+                effect.batch([
+                  navigate.commit(operation, page.0),
+                  page_effect,
+                  case model.pages {
+                    [] -> effect.none()
+                    [page, ..] -> remove_page(ctx, page.1)
+                  },
+                ]),
+              )
+            }
+            navigate.Forward(page_id:, ..) -> {
+              let ctx = Context(current_route: route)
+
+              case list.key_pop(model.forward_pages, page_id) {
+                Ok(#(page, forward_pages)) -> {
+                  #(
+                    Model(
+                      ..model,
+                      route:,
+                      pages: [#(page_id, page), ..model.pages],
+                      forward_pages:,
+                    ),
+                    effect.none(),
+                  )
+                }
+                Error(_) -> {
+                  let #(page, page_effect) = new_page(page.init(ctx, route))
+
+                  #(
+                    Model(..model, route:, pages: [page, ..model.pages]),
+                    page_effect,
+                  )
+                }
+              }
+            }
+            navigate.Back(page_id:, ..) -> {
+              let ctx = Context(current_route: route)
+
+              case model.pages {
+                [] -> #(model, effect.none())
+                [current_page] -> {
+                  let #(page, page_effect) = new_page(page.init(ctx, route))
+
+                  #(
+                    Model(..model, route:, pages: [page], forward_pages: [
+                      current_page,
+                      ..model.forward_pages
+                    ]),
+                    page_effect,
+                  )
+                }
+                [current_page, previous_page, ..pages]
+                  if previous_page.0 == page_id
+                -> {
+                  #(
+                    Model(
+                      ..model,
+                      route:,
+                      pages: [previous_page, ..pages],
+                      forward_pages: [current_page, ..model.forward_pages],
+                    ),
+                    effect.none(),
+                  )
+                }
+                [current_page, previous_page, ..pages] -> {
+                  let #(page, page_effect) = new_page(page.init(ctx, route))
+
+                  #(
+                    Model(
+                      ..model,
+                      route:,
+                      pages: [page, ..pages],
+                      forward_pages: [current_page, ..model.forward_pages],
+                    ),
+                    effect.batch([
+                      page_effect,
+                      remove_page(ctx, previous_page.1),
+                    ]),
+                  )
+                }
+              }
+            }
           }
-        }
       }
     }
     PageSentMsg(id:, msg:) -> {
@@ -222,6 +241,19 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
       #(model, effect.map(page_effect, UninitPageSentMsg(page:, msg: _)))
     }
+    ApiReturnedLogout -> #(
+      model,
+      effect.from(fn(dispatch) {
+        case auth.clear_logged_user() {
+          Ok(_) -> dispatch(BrowserDeletedAuth)
+          Error(_) -> todo
+        }
+      }),
+    )
+    BrowserDeletedAuth -> #(model, case uri.parse(route.path(route.Login)) {
+      Ok(uri) -> navigate.load(uri)
+      Error(_) -> effect.none()
+    })
   }
 }
 
@@ -449,6 +481,7 @@ fn debug_sidebar() -> Element(Msg) {
       html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
       html.a([route.href(route.Player)], [html.text("Player")]),
       html.a([route.href(route.Queue)], [html.text("Queue")]),
+      html.a([route.href(route.Logout)], [html.text("Logout")]),
     ],
   )
 }
