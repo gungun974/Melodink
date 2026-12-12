@@ -29,6 +29,7 @@
   --color-danger: rgba(245, 88, 88, 1);
 
   --color-field: rgba(39, 44, 46, 0.55);
+  --color-card:  rgb(32, 38, 40);
 
    --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
 
@@ -60,6 +61,7 @@
   --text-sm--font-weight: 400;
   --text-sm--letter-spacing: 0.03em;
 
+  --text-sm-medium: 0.875rem;
   --text-sm-medium--font-weight: 500;
   --text-sm-medium--letter-spacing: 0.03em;
 

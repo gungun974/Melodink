@@ -10,6 +10,7 @@ import gleam/result
 import gleam/uri
 import lustre/effect.{type Effect}
 import rsvp
+import t
 
 pub fn check_server_compatibility(
   server_url: String,
@@ -29,6 +30,44 @@ pub fn check_server_compatibility(
       }
     }),
   )
+}
+
+//! ERROR -----------------------------------------------------------------------
+
+pub type APIError {
+  InvalidLogin
+  ServerTimeout
+  UnexpectedError
+}
+
+pub fn describe_error(error: APIError, locale: t.Locale) -> #(String, String) {
+  case error {
+    InvalidLogin -> #(
+      t.errors__invalid_login__title(locale),
+      t.errors__invalid_login__message(locale),
+    )
+    ServerTimeout -> #(
+      t.errors__server_timeout__title(locale),
+      t.errors__server_timeout__message(locale),
+    )
+    UnexpectedError -> #(
+      t.errors__unexpected_error__title(locale),
+      t.errors__unexpected_error__message(locale),
+    )
+  }
+}
+
+pub fn error_from_rsvp(error: rsvp.Error(body)) -> APIError {
+  case error {
+    rsvp.HttpError(response) ->
+      case response.status {
+        401 -> InvalidLogin
+        408 | 504 -> ServerTimeout
+        _ -> UnexpectedError
+      }
+    rsvp.NetworkError -> ServerTimeout
+    _ -> UnexpectedError
+  }
 }
 
 //! HELPER ----------------------------------------------------------------------
@@ -116,7 +155,7 @@ pub fn login(
   server_url: String,
   email: String,
   password: String,
-  to_msg: fn(Result(#(User, Auth), Nil)) -> msg,
+  to_msg: fn(Result(#(User, Auth), APIError)) -> msg,
 ) -> Effect(msg) {
   rsvp.post(
     server_url <> "/login/exp",
@@ -130,12 +169,7 @@ pub fn login(
         use auth <- decode.field("auth", auth_decoder())
         decode.success(#(user, auth))
       },
-      fn(res) {
-        to_msg(case res {
-          Ok(res) -> Ok(res)
-          Error(_err) -> Error(Nil)
-        })
-      },
+      fn(res) { to_msg(result.map_error(res, error_from_rsvp)) },
     ),
   )
 }

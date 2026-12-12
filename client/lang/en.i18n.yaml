@@ -323,6 +323,19 @@ notifications:
   sync_ended:
     message: "Full synchronization has ended"
 
+errors:
+  invalid_login:
+    title: "Invalid login"
+    message: "The password or email is wrong."
+
+  server_timeout:
+    title: "@:general.error"
+    message: "The server took too long to respond."
+
+  unexpected_error:
+    title: "@:general.error"
+    message: "An unexpected error occurred."
+
 confirms:
   title: "Confirm"
   confirm: "@:general.confirm"

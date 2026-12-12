@@ -322,6 +322,19 @@ notifications:
   sync_ended:
     message: "La synchronisation complète est terminée"
 
+errors:
+  invalid_login:
+    title: "Identifiants invalides"
+    message: "Le mot de passe ou l'adresse e-mail est incorrect."
+
+  server_timeout:
+    title: "@:general.error"
+    message: "Le serveur a mis trop de temps à répondre."
+
+  unexpected_error:
+    title: "@:general.error"
+    message: "Une erreur inattendue est survenue."
+
 confirms:
   title: "Confirmer"
   confirm: "@:general.confirm"

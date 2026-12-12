@@ -6,6 +6,7 @@ import client/navigate
 import client/page/setup_page
 import client/route.{type Route}
 import client/view/button_view
+import client/view/error_box_view
 import client/view/loader_view
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -45,6 +46,7 @@ type Model {
   Model(
     locale: Locale,
     form_data: FormData,
+    error_box: Option(#(String, String)),
     errors: List(Field),
     form_dirty: Bool,
     server_url: Option(String),
@@ -78,6 +80,7 @@ fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
     Model(
       locale:,
       form_data: FormData(email: "", password: ""),
+      error_box: None,
       errors: [],
       form_dirty: False,
       server_url:,
@@ -156,7 +159,7 @@ type Msg {
   UserChangedPasswordField(String)
 
   UserSubmittedForm
-  ApiReturnedLogin(Result(#(entity.User, auth.Auth), Nil))
+  ApiReturnedLogin(Result(#(entity.User, auth.Auth), api.APIError))
   BrowserSavedAuth
 }
 
@@ -255,8 +258,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         }
       }),
     )
-    ApiReturnedLogin(Error(_err)) -> #(
-      Model(..model, is_loading: False),
+    ApiReturnedLogin(Error(err)) -> #(
+      Model(
+        ..model,
+        error_box: Some(api.describe_error(err, model.locale)),
+        is_loading: False,
+      ),
       effect.none(),
     )
     BrowserSavedAuth -> #(model, case uri.parse(route.path(route.Home)) {
@@ -327,6 +334,12 @@ fn view(model: Model) -> Element(Msg) {
                   event.on_submit(fn(_) { UserSubmittedForm }),
                 ],
                 [
+                  case model.error_box {
+                    Some(#(title, message)) ->
+                      error_box_view.element(title:, message:)
+                    None -> element.none()
+                  },
+
                   input_component.element(
                     type_: "text",
                     label: t.general__email_address(model.locale),
