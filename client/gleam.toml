@@ -25,3 +25,6 @@ tailwindcss = "system"
 [tools.lustre.dev]
 https = { cert = ".dev-cert.pem", key = ".dev-cert-key.pem" }
 host = "0.0.0.0"
+
+[javascript]
+source_maps = true
