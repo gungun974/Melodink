@@ -1,14 +1,18 @@
 import client/api
 import client/auth
 import client/context.{type Context, Context}
+import client/database
 import client/navigate
 import client/page.{type Page}
 import client/page/login_page
 import client/route.{type Route}
+import client/sync
 import client/theme
 import client/view/loader_view
+import gleam/javascript/promise
 import gleam/list
 import gleam/uri
+import glindex.{type Database}
 import lustre
 import lustre/attribute
 import lustre/effect.{type Effect}
@@ -27,16 +31,25 @@ pub fn main() {
 
   let locale = t.auto_()
 
-  case auth.fetch_server_url(), auth.fetch_logged_user() {
-    Ok(server_url), Ok(_user) -> {
+  case auth.fetch_server(), auth.fetch_logged_user() {
+    Ok(server), Ok(user) -> {
       let route = case navigate.initial_uri() {
         Ok(uri) -> route.parse(uri)
         Error(_) -> route.Home
       }
 
-      let app = lustre.application(init, update, view)
+      database.connect(server.id, user.id)
+      |> promise.tap(fn(db) {
+        case db {
+          Error(_) -> todo
+          Ok(db) -> {
+            let app = lustre.application(init, update, view)
 
-      let assert Ok(_) = lustre.start(app, "#app", #(server_url, route, locale))
+            let assert Ok(_) =
+              lustre.start(app, "#app", #(server, route, locale, db))
+          }
+        }
+      })
 
       Nil
     }
@@ -48,30 +61,45 @@ pub fn main() {
 
 type Model {
   Model(
-    server_url: String,
+    server: auth.Server,
     route: Route,
     pages: List(#(String, Page)),
     forward_pages: List(#(String, Page)),
     locale: Locale,
+    db: Database,
+    sync: sync.Model,
   )
 }
 
-fn init(args: #(String, Route, Locale)) -> #(Model, Effect(Msg)) {
-  let #(server_url, route, locale) = args
+fn init(
+  args: #(auth.Server, Route, Locale, Database),
+) -> #(Model, Effect(Msg)) {
+  let #(server, route, locale, db) = args
 
   let ctx = Context(current_route: route, locale:)
 
   let #(page, page_effect) = new_page(page.init(ctx, route))
 
+  let #(sync, sync_effect) = sync.init(server.url, db)
+
   #(
-    Model(server_url:, route:, pages: [page], forward_pages: [], locale:),
+    Model(
+      server:,
+      route:,
+      pages: [page],
+      forward_pages: [],
+      locale:,
+      db:,
+      sync:,
+    ),
     effect.batch([
       navigate.init(NavigatorSentOperation),
       page_effect,
       case route == route.Logout {
-        True -> api.logout(server_url, ApiReturnedLogout)
+        True -> api.logout(server.url, ApiReturnedLogout)
         False -> effect.none()
       },
+      sync_effect |> effect.map(SyncSentMsg),
     ]),
   )
 }
@@ -97,6 +125,7 @@ type Msg {
   UninitPageSentMsg(page: page.Page, msg: page.Msg)
   BrowserDeletedAuth
   ApiReturnedLogout
+  SyncSentMsg(sync.Msg)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -105,7 +134,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let route = route.parse(operation.url)
 
       case route == route.Logout {
-        True -> #(model, api.logout(model.server_url, ApiReturnedLogout))
+        True -> #(model, api.logout(model.server.url, ApiReturnedLogout))
         False ->
           case operation {
             navigate.Push(..) -> {
@@ -261,6 +290,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Ok(uri) -> navigate.load(uri)
       Error(_) -> effect.none()
     })
+    SyncSentMsg(msg) -> {
+      let #(sync, sync_effect) = sync.update(model.sync, msg)
+
+      #(Model(..model, sync:), sync_effect |> effect.map(SyncSentMsg))
+    }
   }
 }
 
@@ -469,6 +503,25 @@ fn view(model: Model) -> Element(Msg) {
         ],
         [
           debug_playerbar(),
+        ],
+      ),
+      loader_view.element(),
+      html.div(
+        [
+          attribute.class(
+            "absolute right-0 bottom-0 left-0 h-0 transition-transform duration-500 ease-player-bar",
+          ),
+          case model.route == route.Player {
+            True -> attribute.class("translate-y-0")
+            False -> attribute.class("-translate-y-15")
+          },
+        ],
+        [
+          sync.view(
+            Context(current_route: model.route, locale: model.locale),
+            model.sync,
+          )
+          |> element.map(SyncSentMsg),
         ],
       ),
     ],

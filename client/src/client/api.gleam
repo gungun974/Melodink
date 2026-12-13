@@ -1,4 +1,4 @@
-import client/auth.{type Auth}
+import client/auth.{type Auth, type Server, Server}
 import client/entity.{type User, User}
 import gleam/dynamic/decode
 import gleam/fetch
@@ -7,6 +7,7 @@ import gleam/http/request
 import gleam/javascript/promise
 import gleam/json
 import gleam/result
+import gleam/string
 import gleam/uri
 import lustre/effect.{type Effect}
 import rsvp
@@ -14,22 +15,46 @@ import t
 
 pub fn check_server_compatibility(
   server_url: String,
-  to_msg: fn(Result(String, Nil)) -> msg,
+  to_msg: fn(Result(Server, Nil)) -> msg,
 ) -> Effect(msg) {
-  rsvp.get(
-    server_url <> "/check",
-    rsvp.expect_ok_response(fn(res) {
-      case res {
-        Ok(res) -> {
-          case res.body == "IamAMelodinkCompatibleServer" {
-            True -> to_msg(Ok(server_url))
-            False -> to_msg(Error(Nil))
-          }
+  use dispatch <- effect.from
+
+  let fetch_text = fn(path: String) {
+    case to_uri(server_url <> path) {
+      Ok(uri) ->
+        case request.from_uri(uri) {
+          Ok(request) ->
+            request
+            |> fetch.send()
+            |> promise.try_await(fetch.read_text_body)
+            |> promise.map(fn(res) {
+              case res {
+                Ok(res) if res.status >= 200 && res.status < 300 -> Ok(res.body)
+                _ -> Error(Nil)
+              }
+            })
+          Error(_) -> promise.resolve(Error(Nil))
         }
-        _ -> to_msg(Error(Nil))
-      }
-    }),
-  )
+      Error(_) -> promise.resolve(Error(Nil))
+    }
+  }
+
+  fetch_text("/check")
+  |> promise.await(fn(check) {
+    case check {
+      Ok("IamAMelodinkCompatibleServer") -> fetch_text("/uuid")
+      _ -> promise.resolve(Error(Nil))
+    }
+  })
+  |> promise.tap(fn(res) {
+    case res {
+      Ok(id) ->
+        dispatch(to_msg(Ok(Server(url: server_url, id: string.trim(id)))))
+      Error(_) -> dispatch(to_msg(Error(Nil)))
+    }
+  })
+
+  Nil
 }
 
 //! ERROR -----------------------------------------------------------------------

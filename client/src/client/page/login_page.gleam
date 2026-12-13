@@ -33,9 +33,9 @@ pub fn start() -> Nil {
     Error(_) -> route.Login
   }
 
-  let server_url = auth.fetch_server_url() |> option.from_result()
+  let server = auth.fetch_server() |> option.from_result()
 
-  let assert Ok(_) = lustre.start(app, "#app", #(route, server_url, locale))
+  let assert Ok(_) = lustre.start(app, "#app", #(route, server, locale))
 
   Nil
 }
@@ -49,7 +49,7 @@ type Model {
     error_box: Option(#(String, String)),
     errors: List(Field),
     form_dirty: Bool,
-    server_url: Option(String),
+    server: Option(auth.Server),
     is_loading: Bool,
     setup_page: Option(setup_page.Model),
   )
@@ -64,13 +64,13 @@ type FormData {
   FormData(email: String, password: String)
 }
 
-fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
-  let #(route, server_url, locale) = args
+fn init(args: #(Route, Option(auth.Server), Locale)) -> #(Model, Effect(Msg)) {
+  let #(route, server, locale) = args
 
-  let #(setup_page, setup_page_effect) = case route, server_url {
+  let #(setup_page, setup_page_effect) = case route, server {
     route.Setup, _ | _, None -> {
       let #(setup_page, setup_page_effect) =
-        setup_page.init(server_url != None, server_url)
+        setup_page.init(server != None, server)
       #(Some(setup_page), effect.map(setup_page_effect, SetupPageSentMsg))
     }
     _, _ -> #(None, effect.none())
@@ -83,7 +83,7 @@ fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
       error_box: None,
       errors: [],
       form_dirty: False,
-      server_url:,
+      server:,
       is_loading: False,
       setup_page:,
     ),
@@ -91,11 +91,11 @@ fn init(args: #(Route, Option(String), Locale)) -> #(Model, Effect(Msg)) {
       navigate.init(fn(operation) {
         NavigatorSentOperation(
           operation:,
-          server_url: auth.fetch_server_url() |> option.from_result(),
+          server: auth.fetch_server() |> option.from_result(),
         )
       }),
       setup_page_effect,
-      case route, server_url {
+      case route, server {
         route.Setup, _ -> {
           effect.none()
         }
@@ -151,7 +151,7 @@ fn form_validator(input: FormData, locale: Locale) -> #(FormData, List(Field)) {
 type Msg {
   NavigatorSentOperation(
     operation: navigate.Operation,
-    server_url: Option(String),
+    server: Option(auth.Server),
   )
   SetupPageSentMsg(msg: setup_page.Msg)
 
@@ -165,12 +165,12 @@ type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
-    NavigatorSentOperation(operation:, server_url:) -> {
+    NavigatorSentOperation(operation:, server:) -> {
       let route = route.parse(operation.url)
 
       let #(route, route_effect) = case operation {
         navigate.Push(..) | navigate.Replace(..) ->
-          case route, server_url {
+          case route, server {
             route.Setup, _ -> #(route, navigate.commit(operation, ""))
             _, None -> {
               let assert Ok(uri) = uri.parse(route.path(route.Setup))
@@ -179,7 +179,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             _, _ -> #(route, navigate.commit(operation, ""))
           }
         navigate.Forward(..) | navigate.Back(..) ->
-          case route, server_url {
+          case route, server {
             route.Setup, _ -> #(route, effect.none())
             _, None -> {
               let assert Ok(uri) = uri.parse(route.path(route.Setup))
@@ -192,16 +192,16 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       case route {
         route.Setup -> {
           let #(setup_page, setup_page_effect) =
-            setup_page.init(server_url != None, server_url)
+            setup_page.init(server != None, server)
           #(
-            Model(..model, server_url:, setup_page: Some(setup_page)),
+            Model(..model, server:, setup_page: Some(setup_page)),
             effect.batch([
               route_effect,
               effect.map(setup_page_effect, SetupPageSentMsg),
             ]),
           )
         }
-        _ -> #(Model(..model, server_url:, setup_page: None), route_effect)
+        _ -> #(Model(..model, server:, setup_page: None), route_effect)
       }
     }
     SetupPageSentMsg(msg:) -> {
@@ -238,8 +238,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         Ok(result) -> #(
           Model(..model, is_loading: True, form_dirty: False),
           api.login(
-            case model.server_url {
-              Some(url) -> url
+            case model.server {
+              Some(server) -> server.url
               None -> ""
             },
             result.email,

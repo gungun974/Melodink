@@ -310,3 +310,66 @@ dialog.app-loader.is-hidden::backdrop {
     stroke-dashoffset: -140;
   }
 }
+
+.md-spinner {
+  overflow: visible;
+  animation: md-spinner-rotation 2222ms linear infinite;
+}
+
+.md-spinner-offset {
+  transform-origin: 50% 50%;
+  animation: md-spinner-offset 1333ms linear infinite;
+}
+
+.md-spinner-arc {
+  stroke: #e9b5ee;
+  stroke-width: 3;
+  stroke-linecap: square;
+  transform-origin: 50% 50%;
+  animation: md-spinner-arc 1333ms infinite;
+}
+
+.sync-widget {
+  animation: sync-in 150ms ease-out 120ms backwards;
+}
+
+@keyframes sync-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes md-spinner-rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes md-spinner-offset {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes md-spinner-arc {
+  0% {
+    stroke-dasharray: 0.01 100;
+    transform: rotate(-90deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  50% {
+    stroke-dasharray: 75 100;
+    transform: rotate(-90deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    stroke-dasharray: 0.01 100;
+    transform: rotate(180deg);
+  }
+}

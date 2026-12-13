@@ -220,6 +220,10 @@ actions:
 
   perform_full_sync: "Perform a full sync"
 
+sync:
+  title: "Synchronization"
+  description: "Updating the library"
+
 notifications:
   offline:
     title: "@:general.offline"

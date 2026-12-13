@@ -6,6 +6,9 @@ import {
   Auth$isCookie,
   Auth$isLocalStorage,
   Auth$LocalStorage$session_token,
+  Server$Server,
+  Server$Server$url,
+  Server$Server$id,
 } from "./auth.mjs";
 
 import {
@@ -16,7 +19,7 @@ import {
 } from "./entity.mjs";
 
 const SESSION_KEY = "logged_session";
-const SERVER_URL_KEY = "server_url";
+const SERVER_KEY = "server";
 
 export function store_logged_user(user, auth) {
   try {
@@ -100,24 +103,33 @@ export function clear_logged_user() {
   }
 }
 
-export function store_server_url(server_url) {
+export function store_server(server) {
   try {
-    localStorage.setItem(SERVER_URL_KEY, server_url);
-    return Result$Ok(server_url);
+    localStorage.setItem(
+      SERVER_KEY,
+      JSON.stringify({ url: Server$Server$url(server), id: Server$Server$id(server) }),
+    );
+    return undefined;
   } catch {
-    return Result$Error(undefined);
+    return undefined;
   }
 }
 
-export function fetch_server_url() {
+export function fetch_server() {
   try {
-    const server_url = localStorage.getItem(SERVER_URL_KEY);
+    const raw = localStorage.getItem(SERVER_KEY);
 
-    if (server_url === null) {
+    if (raw === null) {
       return Result$Error(undefined);
     }
 
-    return Result$Ok(server_url);
+    const server = JSON.parse(raw);
+
+    if (typeof server.url !== "string" || typeof server.id !== "string") {
+      return Result$Error(undefined);
+    }
+
+    return Result$Ok(Server$Server(server.url, server.id));
   } catch {
     return Result$Error(undefined);
   }

@@ -40,13 +40,13 @@ type FormData {
 
 pub fn init(
   can_back: Bool,
-  server_url: Option(String),
+  server: Option(auth.Server),
 ) -> #(Model, Effect(Msg)) {
   #(
     Model(
       can_back:,
-      form_data: FormData(url: case server_url {
-        Some(url) -> url
+      form_data: FormData(url: case server {
+        Some(server) -> server.url
         None -> ""
       }),
       errors: [],
@@ -104,7 +104,7 @@ pub opaque type Msg {
   UserUpdatedUrlField(String)
 
   UserSubmittedForm
-  ApiCheckedServer(Result(String, Nil))
+  ApiCheckedServer(Result(auth.Server, Nil))
   BrowserSavedServer
 }
 
@@ -132,10 +132,10 @@ pub fn update(model: Model, msg: Msg, locale: Locale) -> #(Model, Effect(Msg)) {
       }
     }
 
-    ApiCheckedServer(Ok(server_url)) -> #(
+    ApiCheckedServer(Ok(server)) -> #(
       Model(..model, is_loading: False),
       effect.from(fn(dispatch) {
-        auth.store_server_url(server_url)
+        auth.store_server(server)
         dispatch(BrowserSavedServer)
       }),
     )
