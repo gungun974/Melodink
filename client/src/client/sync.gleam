@@ -78,7 +78,7 @@ fn get(url: String, decoder: decode.Decoder(a)) -> Promise(Result(a, Nil)) {
 
               let request = case auth {
                 auth.Cookie -> request
-                auth.LocalStorage(session_token:) ->
+                auth.LocalStorage(session_token:, ..) ->
                   request
                   |> request.set_header(
                     "authorization",

@@ -2,7 +2,7 @@ import client/entity.{type User}
 
 pub type Auth {
   Cookie
-  LocalStorage(session_token: String)
+  LocalStorage(session_token: String, media_token: String)
 }
 
 pub type Server {

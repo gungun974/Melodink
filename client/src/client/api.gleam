@@ -108,8 +108,6 @@ fn to_uri(uri_string: String) -> Result(uri.Uri, rsvp.Error(body)) {
 @external(javascript, "./api_ffi.mjs", "with_credentials")
 fn with_credentials(request: fetch.FetchRequest) -> fetch.FetchRequest
 
-/// Like `fetch.send` but with `credentials: "include"`, so cookies set by a
-/// cross-origin server (like `media_token`) are stored and sent.
 fn send_with_credentials(request: request.Request(String)) {
   request
   |> fetch.to_fetch_request
@@ -140,7 +138,7 @@ pub fn post(
 
               let request = case auth {
                 auth.Cookie -> request
-                auth.LocalStorage(session_token:) ->
+                auth.LocalStorage(session_token:, ..) ->
                   request
                   |> request.set_header("authorization", session_token)
               }
@@ -185,7 +183,8 @@ fn auth_decoder() -> decode.Decoder(Auth) {
     "cookie" -> decode.success(auth.Cookie)
     "local_storage" -> {
       use session_token <- decode.field("session_token", decode.string)
-      decode.success(auth.LocalStorage(session_token:))
+      use media_token <- decode.field("media_token", decode.string)
+      decode.success(auth.LocalStorage(session_token:, media_token:))
     }
     _ -> decode.failure(auth.Cookie, "Auth")
   }

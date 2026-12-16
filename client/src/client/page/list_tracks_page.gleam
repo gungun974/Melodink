@@ -3,6 +3,7 @@ import client/context.{type Context}
 import client/database
 import client/entity.{type Track}
 import client/form/search_component
+import client/view/image_view
 import gleam/float
 import gleam/int
 import gleam/list
@@ -161,8 +162,7 @@ fn tracks_row(ctx: Context, track: Track) -> Element(Msg) {
       html.div(
         [attribute.class("flex min-w-0 flex-1 items-center gap-2.5 px-6 py-2")],
         [
-          html.img([
-            attribute.src(cover_url(track)),
+          image_view.network(ctx, "/track/" <> track.id <> "/cover", [
             attribute.alt(""),
             attribute.class("size-8.5 shrink-0"),
           ]),
@@ -227,8 +227,4 @@ fn tracks_row(ctx: Context, track: Track) -> Element(Msg) {
       html.div([attribute.class("w-19 shrink-0 pr-1")], []),
     ],
   )
-}
-
-fn cover_url(track: Track) -> String {
-  "" <> track.id <> "/cover"
 }

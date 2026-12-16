@@ -12,6 +12,7 @@ import client/theme
 import client/view/loader_view
 import gleam/javascript/promise
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/uri
 import glindex.{type Database}
 import lustre
@@ -34,8 +35,13 @@ pub fn main() {
 
   let locale = t.auto_()
 
-  case auth.fetch_server(), auth.fetch_logged_user() {
-    Ok(server), Ok(user) -> {
+  case auth.fetch_server(), auth.fetch_logged_user(), auth.fetch_logged_auth() {
+    Ok(server), Ok(user), Ok(auth) -> {
+      let media_token = case auth {
+        auth.Cookie -> None
+        auth.LocalStorage(media_token:, ..) -> Some(media_token)
+      }
+
       let route = case navigate.initial_uri() {
         Ok(uri) -> route.parse(uri)
         Error(_) -> route.Home
@@ -49,14 +55,20 @@ pub fn main() {
             let app = lustre.application(init, update, view)
 
             let assert Ok(_) =
-              lustre.start(app, "#app", #(server, route, locale, db))
+              lustre.start(app, "#app", #(
+                server,
+                route,
+                locale,
+                db,
+                media_token,
+              ))
           }
         }
       })
 
       Nil
     }
-    _, _ -> login_page.start()
+    _, _, _ -> login_page.start()
   }
 }
 
@@ -70,16 +82,17 @@ type Model {
     forward_pages: List(#(String, Page)),
     locale: Locale,
     db: Database,
+    media_token: option.Option(String),
     sync: sync.Model,
   )
 }
 
 fn init(
-  args: #(auth.Server, Route, Locale, Database),
+  args: #(auth.Server, Route, Locale, Database, option.Option(String)),
 ) -> #(Model, Effect(Msg)) {
-  let #(server, route, locale, db) = args
+  let #(server, route, locale, db, media_token) = args
 
-  let ctx = Context(current_route: route, locale:, db:)
+  let ctx = Context(current_route: route, locale:, db:, server:, media_token:)
 
   let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -93,6 +106,7 @@ fn init(
       forward_pages: [],
       locale:,
       db:,
+      media_token:,
       sync:,
     ),
     effect.batch([
@@ -146,6 +160,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   current_route: route,
                   locale: model.locale,
                   db: model.db,
+                  server: model.server,
+                  media_token: model.media_token,
                 )
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
@@ -174,6 +190,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   current_route: route,
                   locale: model.locale,
                   db: model.db,
+                  server: model.server,
+                  media_token: model.media_token,
                 )
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
@@ -199,6 +217,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   current_route: route,
                   locale: model.locale,
                   db: model.db,
+                  server: model.server,
+                  media_token: model.media_token,
                 )
 
               case list.key_pop(model.forward_pages, page_id) {
@@ -229,6 +249,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   current_route: route,
                   locale: model.locale,
                   db: model.db,
+                  server: model.server,
+                  media_token: model.media_token,
                 )
 
               case model.pages {
@@ -286,6 +308,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               current_route: model.route,
               locale: model.locale,
               db: model.db,
+              server: model.server,
+              media_token: model.media_token,
             )
 
           let #(page, page_effect) = page.update(ctx, page, msg)
@@ -300,7 +324,13 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
     UninitPageSentMsg(page:, msg:) -> {
       let ctx =
-        Context(current_route: model.route, locale: model.locale, db: model.db)
+        Context(
+          current_route: model.route,
+          locale: model.locale,
+          db: model.db,
+          server: model.server,
+          media_token: model.media_token,
+        )
 
       let #(page, page_effect) = page.update(ctx, page, msg)
 
@@ -359,7 +389,13 @@ fn find_page_loop(
 
 fn view(model: Model) -> Element(Msg) {
   let ctx =
-    Context(current_route: model.route, locale: model.locale, db: model.db)
+    Context(
+      current_route: model.route,
+      locale: model.locale,
+      db: model.db,
+      server: model.server,
+      media_token: model.media_token,
+    )
 
   let pages = model.pages
   let forward_pages = model.forward_pages
@@ -552,6 +588,8 @@ fn view(model: Model) -> Element(Msg) {
               current_route: model.route,
               locale: model.locale,
               db: model.db,
+              server: model.server,
+              media_token: model.media_token,
             ),
             model.sync,
           )

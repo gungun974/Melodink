@@ -6,6 +6,7 @@ import {
   Auth$isCookie,
   Auth$isLocalStorage,
   Auth$LocalStorage$session_token,
+  Auth$LocalStorage$media_token,
   Server$Server,
   Server$Server$url,
   Server$Server$id,
@@ -31,6 +32,7 @@ export function store_logged_user(user, auth) {
       authentication = {
         type: "local_storage",
         session_token: Auth$LocalStorage$session_token(auth),
+        media_token: Auth$LocalStorage$media_token(auth),
       };
     } else {
       return Result$Error(undefined);
@@ -62,11 +64,16 @@ export function fetch_logged_auth() {
         return Result$Ok(Auth$Cookie());
 
       case "local_storage":
-        if (typeof auth.session_token !== "string") {
+        if (
+          typeof auth.session_token !== "string" ||
+          typeof auth.media_token !== "string"
+        ) {
           return Result$Error(undefined);
         }
 
-        return Result$Ok(Auth$LocalStorage(auth.session_token));
+        return Result$Ok(
+          Auth$LocalStorage(auth.session_token, auth.media_token),
+        );
 
       default:
         return Result$Error(undefined);
@@ -107,7 +114,10 @@ export function store_server(server) {
   try {
     localStorage.setItem(
       SERVER_KEY,
-      JSON.stringify({ url: Server$Server$url(server), id: Server$Server$id(server) }),
+      JSON.stringify({
+        url: Server$Server$url(server),
+        id: Server$Server$id(server),
+      }),
     );
     return undefined;
   } catch {
