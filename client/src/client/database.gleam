@@ -2,6 +2,7 @@ import client/entity.{
   type Album, type Artist, type PlayedTrack, type Playlist, type Track, Album,
   Artist, PlayedTrack, Playlist, Track,
 }
+import gleam/dict
 import gleam/dynamic/decode
 import gleam/javascript/promise.{type Promise}
 import gleam/list
@@ -21,9 +22,10 @@ import glindex/transaction.{
   type Transaction, type TransactionError, type TransactionStore,
 }
 import glindex/upgrade
+import lustre/effect.{type Effect}
 
 pub fn connect(server_id: String, user_id: String) {
-  database.new("Melodink#" <> server_id <> "#" <> user_id, 7)
+  database.new("Melodink#" <> server_id <> "#" <> user_id, 1)
   |> database.add_version(1, fn(tx) {
     let assert Ok(_) =
       upgrade.create_store(
@@ -35,7 +37,7 @@ pub fn connect(server_id: String, user_id: String) {
         ),
       )
 
-    let assert Ok(_) =
+    let assert Ok(tracks) =
       upgrade.create_store(
         tx,
         "tracks",
@@ -43,6 +45,13 @@ pub fn connect(server_id: String, user_id: String) {
           key_path: upgrade.KeyPath("id"),
           auto_increment: False,
         ),
+      )
+    let assert Ok(_) =
+      upgrade.create_index(
+        tx,
+        upgrade.index(tracks, "added_at"),
+        upgrade.KeyPath("added_at"),
+        upgrade.index_options(),
       )
 
     let assert Ok(_) =
@@ -257,6 +266,53 @@ fn track_store() -> Store(TrackStore, _, _, _) {
   )
 }
 
+fn track_added_at_index() -> Index(TrackStore, _, _, _) {
+  glindex.index(
+    name: "added_at",
+    to_index_key: glindex.timestamp,
+    index_key_decoder: glindex.timestamp_decoder(),
+  )
+}
+
+pub fn list_all_tracks(
+  db: glindex.Database,
+  to_msg: fn(Result(List(Track), TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, track_store) = transaction.store(tx, track_store())
+  let #(tx, album_store) = transaction.store(tx, album_store())
+  let #(tx, artist_store) = transaction.store(tx, artist_store())
+
+  let track_added_at_index =
+    transaction.index(track_store, track_added_at_index())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        use tracks <- promise.try_await(index.get_all(
+          tx,
+          track_added_at_index,
+          glindex.All,
+          None,
+        ))
+        use tracks <- promise.try_await(load_albums_from_tracks(
+          tx,
+          album_store,
+          list.reverse(tracks),
+        ))
+        load_artists_from_tracks(tx, artist_store, tracks)
+      }
+    }
+  }
+  |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+
+  Nil
+}
+
 //! ALBUM -----------------------------------------------------------------------
 
 pub fn dummy_album(id: String) -> Album {
@@ -303,6 +359,51 @@ fn album_store() -> Store(AlbumStore, _, _, _) {
   )
 }
 
+pub fn load_albums_from_tracks(
+  tx: Transaction(rw, upgrade),
+  album_store: TransactionStore(any, key_mode, Album, String),
+  tracks: List(Track),
+) -> Promise(Result(List(Track), TransactionError)) {
+  let album_ids =
+    tracks
+    |> list.flat_map(fn(track) {
+      list.map(track.albums, fn(album) { album.id })
+    })
+    |> list.unique
+
+  promise.await_list(
+    list.map(album_ids, fn(id) {
+      store.get(tx, album_store, glindex.Only(id))
+      |> promise.map(fn(result) {
+        case result {
+          Ok(album) -> Ok(Some(album))
+          Error(transaction.NotFoundError) -> Ok(None)
+          Error(error) -> Error(error)
+        }
+      })
+    }),
+  )
+  |> promise.map(result.all)
+  |> promise.map(
+    result.map(_, fn(albums) {
+      let albums_by_id =
+        albums
+        |> option.values
+        |> list.map(fn(album) { #(album.id, album) })
+        |> dict.from_list
+
+      list.map(tracks, fn(track) {
+        Track(
+          ..track,
+          albums: list.map(track.albums, fn(album) {
+            dict.get(albums_by_id, album.id) |> result.unwrap(album)
+          }),
+        )
+      })
+    }),
+  )
+}
+
 //! ARTIST ----------------------------------------------------------------------
 
 pub fn dummy_artist(id: String) -> Artist {
@@ -346,6 +447,51 @@ fn artist_store() -> Store(ArtistStore, _, _, _) {
     },
     to_key: fn(key: String) { glindex.string(key) },
     key_decoder: decode.string,
+  )
+}
+
+pub fn load_artists_from_tracks(
+  tx: Transaction(rw, upgrade),
+  artist_store: TransactionStore(any, key_mode, Artist, String),
+  tracks: List(Track),
+) -> Promise(Result(List(Track), TransactionError)) {
+  let artist_ids =
+    tracks
+    |> list.flat_map(fn(track) {
+      list.map(track.artists, fn(artist) { artist.id })
+    })
+    |> list.unique
+
+  promise.await_list(
+    list.map(artist_ids, fn(id) {
+      store.get(tx, artist_store, glindex.Only(id))
+      |> promise.map(fn(result) {
+        case result {
+          Ok(artist) -> Ok(Some(artist))
+          Error(transaction.NotFoundError) -> Ok(None)
+          Error(error) -> Error(error)
+        }
+      })
+    }),
+  )
+  |> promise.map(result.all)
+  |> promise.map(
+    result.map(_, fn(artists) {
+      let artists_by_id =
+        artists
+        |> option.values
+        |> list.map(fn(artist) { #(artist.id, artist) })
+        |> dict.from_list
+
+      list.map(tracks, fn(track) {
+        Track(
+          ..track,
+          artists: list.map(track.artists, fn(artist) {
+            dict.get(artists_by_id, artist.id) |> result.unwrap(artist)
+          }),
+        )
+      })
+    }),
   )
 }
 

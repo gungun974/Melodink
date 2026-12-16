@@ -105,6 +105,21 @@ fn to_uri(uri_string: String) -> Result(uri.Uri, rsvp.Error(body)) {
   |> result.replace_error(rsvp.BadUrl(uri_string))
 }
 
+@external(javascript, "./api_ffi.mjs", "with_credentials")
+fn with_credentials(request: fetch.FetchRequest) -> fetch.FetchRequest
+
+/// Like `fetch.send` but with `credentials: "include"`, so cookies set by a
+/// cross-origin server (like `media_token`) are stored and sent.
+fn send_with_credentials(request: request.Request(String)) {
+  request
+  |> fetch.to_fetch_request
+  |> with_credentials
+  |> fetch.raw_send
+  |> promise.try_await(fn(resp) {
+    promise.resolve(Ok(fetch.from_fetch_response(resp)))
+  })
+}
+
 pub fn post(
   url: String,
   body: json.Json,
@@ -132,7 +147,7 @@ pub fn post(
 
               request
               |> request.set_body(json.to_string(body))
-              |> fetch.send()
+              |> send_with_credentials()
               |> promise.try_await(fetch.read_json_body)
               |> promise.tap(fn(res) {
                 case res {
@@ -182,21 +197,59 @@ pub fn login(
   password: String,
   to_msg: fn(Result(#(User, Auth), APIError)) -> msg,
 ) -> Effect(msg) {
-  rsvp.post(
-    server_url <> "/login/exp",
+  use dispatch <- effect.from
+
+  let decoder = {
+    use user <- decode.field("user", user_decoder())
+    use auth <- decode.field("auth", auth_decoder())
+    decode.success(#(user, auth))
+  }
+
+  let body =
     json.object([
       #("email", json.string(email)),
       #("password", json.string(password)),
-    ]),
-    rsvp.expect_json(
-      {
-        use user <- decode.field("user", user_decoder())
-        use auth <- decode.field("auth", auth_decoder())
-        decode.success(#(user, auth))
-      },
-      fn(res) { to_msg(result.map_error(res, error_from_rsvp)) },
-    ),
-  )
+    ])
+
+  case to_uri(server_url <> "/login/exp") |> result.try(from_uri) {
+    Ok(request) -> {
+      request
+      |> request.set_method(http.Post)
+      |> request.set_header("content-type", "application/json")
+      |> request.set_body(json.to_string(body))
+      |> send_with_credentials()
+      |> promise.await(fn(res) {
+        case res {
+          Ok(res) if res.status >= 200 && res.status < 300 ->
+            fetch.read_json_body(res)
+            |> promise.map(fn(res) {
+              case res {
+                Ok(res) ->
+                  decode.run(res.body, decoder)
+                  |> result.replace_error(UnexpectedError)
+                Error(_) -> Error(UnexpectedError)
+              }
+            })
+          Ok(res) ->
+            promise.resolve(
+              Error(case res.status {
+                401 -> InvalidLogin
+                408 | 504 -> ServerTimeout
+                _ -> UnexpectedError
+              }),
+            )
+          Error(_) -> promise.resolve(Error(ServerTimeout))
+        }
+      })
+      |> promise.tap(fn(res) { dispatch(to_msg(res)) })
+      Nil
+    }
+    Error(_) -> dispatch(to_msg(Error(UnexpectedError)))
+  }
+}
+
+fn from_uri(uri: uri.Uri) -> Result(request.Request(String), rsvp.Error(body)) {
+  request.from_uri(uri) |> result.replace_error(rsvp.BadUrl(uri.to_string(uri)))
 }
 
 pub fn logout(server_url: String, msg: msg) -> Effect(msg) {

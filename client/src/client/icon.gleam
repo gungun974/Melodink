@@ -20,3 +20,11 @@ pub fn dialog_warning(
 ) -> Element(message) {
   adwaita_lustre.dialog_warning(attributes)
 }
+
+pub fn system_search(attributes: List(Attribute(message))) -> Element(message) {
+  adwaita_lustre.system_search(attributes)
+}
+
+pub fn window_close(attributes: List(Attribute(message))) -> Element(message) {
+  adwaita_lustre.window_close(attributes)
+}

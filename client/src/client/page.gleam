@@ -1,6 +1,7 @@
 import client/context.{type Context}
 import client/page/demo_page
 import client/page/home_page
+import client/page/list_tracks_page
 import client/route.{type Route}
 import gleam/uri.{type Uri}
 import lustre/effect.{type Effect}
@@ -14,6 +15,8 @@ pub opaque type Page {
 
   Player(model: demo_page.Model)
   Queue(model: demo_page.Model)
+
+  ListTracks(model: list_tracks_page.Model)
 
   Demo(model: demo_page.Model)
 
@@ -39,7 +42,7 @@ pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
     route.Home -> #(Home, effect.none())
 
     route.ListTracks ->
-      lift_model(demo_page.init(ctx, "ListTracks"), Demo, DemoPageSentMsg)
+      lift_model(list_tracks_page.init(ctx), ListTracks, ListTracksPageSentMsg)
 
     route.ListPlaylists ->
       lift_model(demo_page.init(ctx, "ListPlaylists"), Demo, DemoPageSentMsg)
@@ -87,6 +90,7 @@ fn lift_model(
 pub opaque type Msg {
   PlayerPageSentMsg(demo_page.Msg)
   QueuePageSentMsg(demo_page.Msg)
+  ListTracksPageSentMsg(list_tracks_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
 
@@ -99,6 +103,11 @@ pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
     Queue(model), QueuePageSentMsg(msg) -> {
       demo_page.update(ctx, model, msg)
       |> lift_model(Queue, QueuePageSentMsg)
+    }
+
+    ListTracks(model), ListTracksPageSentMsg(msg) -> {
+      list_tracks_page.update(ctx, model, msg)
+      |> lift_model(ListTracks, ListTracksPageSentMsg)
     }
 
     Demo(model), DemoPageSentMsg(msg) -> {
@@ -123,6 +132,11 @@ pub fn view(ctx: Context, page: Page) -> Element(Msg) {
     Queue(model:) -> {
       demo_page.view(ctx, model)
       |> element.map(QueuePageSentMsg)
+    }
+
+    ListTracks(model:) -> {
+      list_tracks_page.view(ctx, model)
+      |> element.map(ListTracksPageSentMsg)
     }
 
     Demo(model:) -> {

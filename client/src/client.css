@@ -23,6 +23,8 @@
   --ease-page-close: cubic-bezier(0.5, 1, 0.89, 1);
   --ease-player-bar: cubic-bezier(0.455, 0.03, 0.515, 0.955);
 
+  --ease-scrollbar: cubic-bezier(0.4, 0, 0.2, 1);
+
   --color-primary: rgba(196, 126, 208, 1);
   --color-secondary: rgba(152, 128, 209, 1);
   --color-neutral: rgba(120, 144, 156, 0.55);
@@ -30,6 +32,12 @@
 
   --color-field: rgba(39, 44, 46, 0.55);
   --color-card:  rgb(32, 38, 40);
+
+  --color-scrollbar-thumb: rgba(255, 255, 255, 0.3);
+  --color-scrollbar-thumb-hover: rgba(255, 255, 255, 0.65);
+  --color-scrollbar-thumb-active: rgba(255, 255, 255, 0.75);
+  --color-scrollbar-track: rgba(255, 255, 255, 0.05);
+  --color-scrollbar-track-border: rgba(255, 255, 255, 0.25);
 
    --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
 

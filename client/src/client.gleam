@@ -1,5 +1,6 @@
 import client/api
 import client/auth
+import client/component/scroll_component
 import client/context.{type Context, Context}
 import client/database
 import client/navigate
@@ -28,6 +29,8 @@ pub fn main() {
   theme.apply(theme.cyan)
 
   let assert Ok(_) = loader_view.register()
+
+  let assert Ok(_) = scroll_component.register()
 
   let locale = t.auto_()
 
@@ -76,7 +79,7 @@ fn init(
 ) -> #(Model, Effect(Msg)) {
   let #(server, route, locale, db) = args
 
-  let ctx = Context(current_route: route, locale:)
+  let ctx = Context(current_route: route, locale:, db:)
 
   let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -138,7 +141,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         False ->
           case operation {
             navigate.Push(..) -> {
-              let ctx = Context(current_route: route, locale: model.locale)
+              let ctx =
+                Context(
+                  current_route: route,
+                  locale: model.locale,
+                  db: model.db,
+                )
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -161,7 +169,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               )
             }
             navigate.Replace(..) -> {
-              let ctx = Context(current_route: route, locale: model.locale)
+              let ctx =
+                Context(
+                  current_route: route,
+                  locale: model.locale,
+                  db: model.db,
+                )
 
               let #(page, page_effect) = new_page(page.init(ctx, route))
 
@@ -181,7 +194,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               )
             }
             navigate.Forward(page_id:, ..) -> {
-              let ctx = Context(current_route: route, locale: model.locale)
+              let ctx =
+                Context(
+                  current_route: route,
+                  locale: model.locale,
+                  db: model.db,
+                )
 
               case list.key_pop(model.forward_pages, page_id) {
                 Ok(#(page, forward_pages)) -> {
@@ -206,7 +224,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               }
             }
             navigate.Back(page_id:, ..) -> {
-              let ctx = Context(current_route: route, locale: model.locale)
+              let ctx =
+                Context(
+                  current_route: route,
+                  locale: model.locale,
+                  db: model.db,
+                )
 
               case model.pages {
                 [] -> #(model, effect.none())
@@ -258,7 +281,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     PageSentMsg(id:, msg:) -> {
       case list.key_find(model.pages, id) {
         Ok(page) -> {
-          let ctx = Context(current_route: model.route, locale: model.locale)
+          let ctx =
+            Context(
+              current_route: model.route,
+              locale: model.locale,
+              db: model.db,
+            )
 
           let #(page, page_effect) = page.update(ctx, page, msg)
 
@@ -271,7 +299,8 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
     }
     UninitPageSentMsg(page:, msg:) -> {
-      let ctx = Context(current_route: model.route, locale: model.locale)
+      let ctx =
+        Context(current_route: model.route, locale: model.locale, db: model.db)
 
       let #(page, page_effect) = page.update(ctx, page, msg)
 
@@ -329,7 +358,8 @@ fn find_page_loop(
 }
 
 fn view(model: Model) -> Element(Msg) {
-  let ctx = Context(current_route: model.route, locale: model.locale)
+  let ctx =
+    Context(current_route: model.route, locale: model.locale, db: model.db)
 
   let pages = model.pages
   let forward_pages = model.forward_pages
@@ -352,7 +382,7 @@ fn view(model: Model) -> Element(Msg) {
     [
       html.div(
         [
-          attribute.class("flex flex-1"),
+          attribute.class("flex min-h-0 flex-1"),
         ],
         [
           debug_sidebar(),
@@ -518,7 +548,11 @@ fn view(model: Model) -> Element(Msg) {
         ],
         [
           sync.view(
-            Context(current_route: model.route, locale: model.locale),
+            Context(
+              current_route: model.route,
+              locale: model.locale,
+              db: model.db,
+            ),
             model.sync,
           )
           |> element.map(SyncSentMsg),
