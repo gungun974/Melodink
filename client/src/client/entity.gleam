@@ -21,6 +21,7 @@ pub type Track {
     added_at: Timestamp,
     score: Float,
     file_type: String,
+    audio_hash: String,
     sample_rate: Int,
     bit_rate: Option(Int),
     bits_per_raw_sample: Option(Int),

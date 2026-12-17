@@ -3,11 +3,12 @@ import client/context.{type Context}
 import client/database
 import client/entity.{type Track}
 import client/form/search_component
+import client/player
 import client/view/image_view
+import client/view/link_view
 import gleam/float
 import gleam/int
-import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import glindex/transaction.{type TransactionError}
 import iv
@@ -15,6 +16,7 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/event
 import t
 
 //! MODEL -----------------------------------------------------------------------
@@ -27,7 +29,7 @@ pub opaque type Model {
   )
 }
 
-pub fn init(ctx: Context) -> #(Model, Effect(Msg)) {
+pub fn init(ctx: Context) -> #(Model, Effect(Msg), Option(player.Command)) {
   #(
     Model(
       search: "",
@@ -35,6 +37,7 @@ pub fn init(ctx: Context) -> #(Model, Effect(Msg)) {
       virtual_list: scroll_component.new_virtual_list(),
     ),
     database.list_all_tracks(ctx.db, DatabaseReturnedTracks),
+    None,
   )
 }
 
@@ -46,16 +49,25 @@ pub type Msg {
   VirtualListUpdated(scroll_component.VirtualList)
 }
 
-pub fn update(_ctx: Context, model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
+pub fn update(
+  _ctx: Context,
+  model: Model,
+  msg: Msg,
+) -> #(Model, Effect(Msg), Option(player.Command)) {
   case msg {
-    UserChangedSearchField(search:) -> #(Model(..model, search:), effect.none())
+    UserChangedSearchField(search:) -> #(
+      Model(..model, search:),
+      effect.none(),
+      None,
+    )
     DatabaseReturnedTracks(Ok(tracks)) -> {
-      #(Model(..model, tracks: iv.from_list(tracks)), effect.none())
+      #(Model(..model, tracks: iv.from_list(tracks)), effect.none(), None)
     }
     DatabaseReturnedTracks(_) -> todo
     VirtualListUpdated(virtual_list) -> #(
       Model(..model, virtual_list:),
       effect.none(),
+      None,
     )
   }
 }
@@ -172,31 +184,16 @@ fn tracks_row(ctx: Context, track: Track) -> Element(Msg) {
               html.div([attribute.class("text-sm-medium truncate text-white")], [
                 html.text(track.title),
               ]),
-              html.div([attribute.class("truncate text-xs text-neutral-300")], [
-                html.text(
-                  track.artists
-                  |> list.map(fn(artist) { artist.name })
-                  |> string.join(", "),
-                ),
+              link_view.artists(track.artists, [
+                attribute.class("truncate text-xs text-neutral-300"),
               ]),
             ],
           ),
         ],
       ),
-      html.div(
-        [
-          attribute.class(
-            "min-w-0 flex-1 truncate pr-1 text-xs text-neutral-300",
-          ),
-        ],
-        [
-          html.text(
-            track.albums
-            |> list.map(fn(album) { album.name })
-            |> string.join(", "),
-          ),
-        ],
-      ),
+      link_view.albums(track.albums, [
+        attribute.class("min-w-0 flex-1 truncate pr-1 text-xs text-neutral-300"),
+      ]),
       html.div(
         [attribute.class("w-30 shrink-0 px-1 text-xs text-neutral-300")],
         [

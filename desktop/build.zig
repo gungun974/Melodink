@@ -39,6 +39,9 @@ pub fn build(b: *std.Build) void {
 
     exe.root_module.addImport("webview", webview_dep.module("webview"));
 
+    const player_dep = b.dependency("player", .{ .target = target, .optimize = optimize });
+    exe.root_module.addImport("player", player_dep.module("player"));
+
     b.installArtifact(exe);
 
     const run_step = b.step("run", "Run the app");

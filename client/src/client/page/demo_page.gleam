@@ -1,5 +1,7 @@
 import client/context.{type Context}
+import client/player
 import client/route
+import gleam/option.{type Option, None}
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -12,8 +14,11 @@ pub opaque type Model {
   Model(title: String, value: String)
 }
 
-pub fn init(_ctx: Context, title: String) -> #(Model, Effect(Msg)) {
-  #(Model(title:, value: ""), effect.none())
+pub fn init(
+  _ctx: Context,
+  title: String,
+) -> #(Model, Effect(Msg), Option(player.Command)) {
+  #(Model(title:, value: ""), effect.none(), None)
 }
 
 //! UPDATE ----------------------------------------------------------------------
@@ -22,9 +27,13 @@ pub type Msg {
   UserChangedInput(value: String)
 }
 
-pub fn update(_ctx: Context, model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
+pub fn update(
+  _ctx: Context,
+  model: Model,
+  msg: Msg,
+) -> #(Model, Effect(Msg), Option(player.Command)) {
   case msg {
-    UserChangedInput(value:) -> #(Model(..model, value:), effect.none())
+    UserChangedInput(value:) -> #(Model(..model, value:), effect.none(), None)
   }
 }
 

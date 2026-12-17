@@ -1,0 +1,37 @@
+.{
+    .name = .player,
+
+    .version = "0.0.0",
+
+    .fingerprint = 0x98197a65d0a85d4f,
+
+    .minimum_zig_version = "0.16.0",
+
+    .dependencies = .{
+        .miniaudio = .{
+            .url = "https://github.com/mackron/miniaudio/archive/refs/tags/0.11.23.zip",
+            .hash = "N-V-__8AAPu4vwC_P5AHlL_kEON58uGgrDcJSjGq9Hc5yadh",
+        },
+        .ffmpeg_src = .{
+            .url = "https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz",
+            .hash = "N-V-__8AABGGYgV-ofmAKNV0ivH5MifDLJ5Y-TBxpFZnCi_V",
+        },
+        .mbedtls_src = .{
+            .url = "https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v3.6.6.tar.gz",
+            .hash = "N-V-__8AAI1FmQLj92go7nR7_J6kwr-7uYyuitngGqydvWkd",
+        },
+    },
+
+    .paths = .{
+        "build.zig",
+        "build-ffmpeg.zig",
+        "build-common.zig",
+        "build-android.zig",
+        "build-android-jni.zig",
+        "build-android-sdk.zig",
+        "build-ios.zig",
+        "build-desktop.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

@@ -28,3 +28,73 @@ pub fn system_search(attributes: List(Attribute(message))) -> Element(message) {
 pub fn window_close(attributes: List(Attribute(message))) -> Element(message) {
   adwaita_lustre.window_close(attributes)
 }
+
+pub fn media_playlist_shuffle(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_playlist_shuffle(attributes)
+}
+
+pub fn media_skip_backward(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_skip_backward(attributes)
+}
+
+pub fn media_playback_pause(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_playback_pause(attributes)
+}
+
+pub fn media_playback_start(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_playback_start(attributes)
+}
+
+pub fn media_skip_forward(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_skip_forward(attributes)
+}
+
+pub fn media_playlist_repeat_song(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_playlist_repeat_song(attributes)
+}
+
+pub fn media_playlist_repeat(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.media_playlist_repeat(attributes)
+}
+
+pub fn music_queue(attributes: List(Attribute(message))) -> Element(message) {
+  adwaita_lustre.music_queue(attributes)
+}
+
+pub fn audio_volume_muted(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.audio_volume_muted(attributes)
+}
+
+pub fn audio_volume_low(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.audio_volume_low(attributes)
+}
+
+pub fn audio_volume_medium(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.audio_volume_medium(attributes)
+}
+
+pub fn audio_volume_high(
+  attributes: List(Attribute(message)),
+) -> Element(message) {
+  adwaita_lustre.audio_volume_high(attributes)
+}

@@ -2,7 +2,9 @@ import client/context.{type Context}
 import client/page/demo_page
 import client/page/home_page
 import client/page/list_tracks_page
+import client/player
 import client/route.{type Route}
+import gleam/option.{type Option, None}
 import gleam/uri.{type Uri}
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -37,9 +39,12 @@ pub fn is_queue_page(page: Page) -> Bool {
   }
 }
 
-pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
+pub fn init(
+  ctx: Context,
+  route: Route,
+) -> #(Page, Effect(Msg), Option(player.Command)) {
   case route {
-    route.Home -> #(Home, effect.none())
+    route.Home -> #(Home, effect.none(), None)
 
     route.ListTracks ->
       lift_model(list_tracks_page.init(ctx), ListTracks, ListTracksPageSentMsg)
@@ -62,12 +67,12 @@ pub fn init(ctx: Context, route: Route) -> #(Page, Effect(Msg)) {
     route.Queue ->
       lift_model(demo_page.init(ctx, "Queue"), Queue, QueuePageSentMsg)
 
-    route.Setup -> #(Home, effect.none())
-    route.Login -> #(Home, effect.none())
-    route.Register -> #(Home, effect.none())
-    route.Logout -> #(Home, effect.none())
+    route.Setup -> #(Home, effect.none(), None)
+    route.Login -> #(Home, effect.none(), None)
+    route.Register -> #(Home, effect.none(), None)
+    route.Logout -> #(Home, effect.none(), None)
 
-    route.NotFound(uri:) -> #(NotFound(uri), effect.none())
+    route.NotFound(uri:) -> #(NotFound(uri), effect.none(), None)
   }
 }
 
@@ -78,11 +83,11 @@ pub fn uninit(_ctx: Context, page: Page) -> #(Page, Effect(Msg)) {
 }
 
 fn lift_model(
-  model: #(model, Effect(msg)),
+  model: #(model, Effect(msg), Option(player.Command)),
   wrapper: fn(model) -> Page,
   effect_wrapper: fn(msg) -> Msg,
-) -> #(Page, Effect(Msg)) {
-  #(wrapper(model.0), effect.map(model.1, effect_wrapper))
+) -> #(Page, Effect(Msg), Option(player.Command)) {
+  #(wrapper(model.0), effect.map(model.1, effect_wrapper), model.2)
 }
 
 //! UPDATE ----------------------------------------------------------------------
@@ -94,7 +99,11 @@ pub opaque type Msg {
   DemoPageSentMsg(demo_page.Msg)
 }
 
-pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
+pub fn update(
+  ctx: Context,
+  page: Page,
+  msg: Msg,
+) -> #(Page, Effect(Msg), Option(player.Command)) {
   case page, msg {
     Player(model), PlayerPageSentMsg(msg) -> {
       demo_page.update(ctx, model, msg)
@@ -115,7 +124,7 @@ pub fn update(ctx: Context, page: Page, msg: Msg) -> #(Page, Effect(Msg)) {
       |> lift_model(Demo, DemoPageSentMsg)
     }
 
-    _, _ -> #(page, effect.none())
+    _, _ -> #(page, effect.none(), None)
   }
 }
 

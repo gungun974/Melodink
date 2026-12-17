@@ -15,3 +15,7 @@ client/.dev-cert.pem
 client/.dev-cert-key.pem
 client/src/t.gleam
 client/src/t_ffi.mjs
+
+player/.zig-cache
+player/zig-out
+player/zig-pkg

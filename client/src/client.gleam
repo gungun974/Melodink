@@ -1,18 +1,21 @@
 import client/api
 import client/auth
 import client/component/scroll_component
+import client/component/seekbar_component
 import client/context.{type Context, Context}
 import client/database
 import client/navigate
 import client/page.{type Page}
 import client/page/login_page
+import client/player
 import client/route.{type Route}
 import client/sync
 import client/theme
 import client/view/loader_view
+import client/view/player_view
 import gleam/javascript/promise
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/uri
 import glindex.{type Database}
 import lustre
@@ -32,6 +35,8 @@ pub fn main() {
   let assert Ok(_) = loader_view.register()
 
   let assert Ok(_) = scroll_component.register()
+
+  let assert Ok(_) = seekbar_component.register()
 
   let locale = t.auto_()
 
@@ -82,21 +87,27 @@ type Model {
     forward_pages: List(#(String, Page)),
     locale: Locale,
     db: Database,
-    media_token: option.Option(String),
+    media_token: Option(String),
     sync: sync.Model,
+    player: player.Player,
   )
 }
 
 fn init(
-  args: #(auth.Server, Route, Locale, Database, option.Option(String)),
+  args: #(auth.Server, Route, Locale, Database, Option(String)),
 ) -> #(Model, Effect(Msg)) {
   let #(server, route, locale, db, media_token) = args
 
   let ctx = Context(current_route: route, locale:, db:, server:, media_token:)
 
-  let #(page, page_effect) = new_page(page.init(ctx, route))
+  let #(page, page_effect, player_command) = new_page(page.init(ctx, route))
 
   let #(sync, sync_effect) = sync.init(server.url, db)
+
+  let #(player, player_effect) = player.init(server.url, media_token)
+
+  let #(player, player_command_effect) =
+    run_player_command(player, player_command)
 
   #(
     Model(
@@ -108,6 +119,7 @@ fn init(
       db:,
       media_token:,
       sync:,
+      player:,
     ),
     effect.batch([
       navigate.init(NavigatorSentOperation),
@@ -117,15 +129,35 @@ fn init(
         False -> effect.none()
       },
       sync_effect |> effect.map(SyncSentMsg),
+      player_effect |> effect.map(PlayerSentMsg),
+      player_command_effect,
     ]),
   )
 }
 
 fn new_page(
-  wrapped: #(Page, effect.Effect(page.Msg)),
-) -> #(#(String, Page), effect.Effect(Msg)) {
+  wrapped: #(Page, effect.Effect(page.Msg), Option(player.Command)),
+) -> #(#(String, Page), effect.Effect(Msg), Option(player.Command)) {
   let id = uuid.v4_string()
-  #(#(id, wrapped.0), effect.map(wrapped.1, PageSentMsg(id:, msg: _)))
+  #(
+    #(id, wrapped.0),
+    effect.map(wrapped.1, PageSentMsg(id:, msg: _)),
+    wrapped.2,
+  )
+}
+
+fn run_player_command(
+  model_player: player.Player,
+  command: Option(player.Command),
+) -> #(player.Player, Effect(Msg)) {
+  case command {
+    Some(command) -> {
+      let #(model_player, player_effect) = player.command(model_player, command)
+
+      #(model_player, player_effect |> effect.map(PlayerSentMsg))
+    }
+    None -> #(model_player, effect.none())
+  }
 }
 
 fn remove_page(ctx: Context, page: Page) -> effect.Effect(Msg) {
@@ -143,6 +175,8 @@ type Msg {
   BrowserDeletedAuth
   ApiReturnedLogout
   SyncSentMsg(sync.Msg)
+  PlayerSentMsg(player.Msg)
+  UserSentPlayerCommand(player.Command)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -164,7 +198,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   media_token: model.media_token,
                 )
 
-              let #(page, page_effect) = new_page(page.init(ctx, route))
+              let #(page, page_effect, player_command) =
+                new_page(page.init(ctx, route))
+
+              let #(player, player_effect) =
+                run_player_command(model.player, player_command)
 
               #(
                 Model(
@@ -172,10 +210,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   route:,
                   pages: [page, ..model.pages],
                   forward_pages: [],
+                  player:,
                 ),
                 effect.batch([
                   navigate.commit(operation, page.0),
                   page_effect,
+                  player_effect,
                   effect.batch(
                     list.map(model.forward_pages, fn(entry) {
                       remove_page(ctx, entry.1)
@@ -194,16 +234,26 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   media_token: model.media_token,
                 )
 
-              let #(page, page_effect) = new_page(page.init(ctx, route))
+              let #(page, page_effect, player_command) =
+                new_page(page.init(ctx, route))
+
+              let #(player, player_effect) =
+                run_player_command(model.player, player_command)
 
               #(
-                Model(..model, route:, pages: case model.pages {
-                  [] -> [page]
-                  [_, ..pages] -> [page, ..pages]
-                }),
+                Model(
+                  ..model,
+                  route:,
+                  pages: case model.pages {
+                    [] -> [page]
+                    [_, ..pages] -> [page, ..pages]
+                  },
+                  player:,
+                ),
                 effect.batch([
                   navigate.commit(operation, page.0),
                   page_effect,
+                  player_effect,
                   case model.pages {
                     [] -> effect.none()
                     [page, ..] -> remove_page(ctx, page.1)
@@ -234,11 +284,20 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   )
                 }
                 Error(_) -> {
-                  let #(page, page_effect) = new_page(page.init(ctx, route))
+                  let #(page, page_effect, player_command) =
+                    new_page(page.init(ctx, route))
+
+                  let #(player, player_effect) =
+                    run_player_command(model.player, player_command)
 
                   #(
-                    Model(..model, route:, pages: [page, ..model.pages]),
-                    page_effect,
+                    Model(
+                      ..model,
+                      route:,
+                      pages: [page, ..model.pages],
+                      player:,
+                    ),
+                    effect.batch([page_effect, player_effect]),
                   )
                 }
               }
@@ -256,14 +315,21 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               case model.pages {
                 [] -> #(model, effect.none())
                 [current_page] -> {
-                  let #(page, page_effect) = new_page(page.init(ctx, route))
+                  let #(page, page_effect, player_command) =
+                    new_page(page.init(ctx, route))
+
+                  let #(player, player_effect) =
+                    run_player_command(model.player, player_command)
 
                   #(
-                    Model(..model, route:, pages: [page], forward_pages: [
-                      current_page,
-                      ..model.forward_pages
-                    ]),
-                    page_effect,
+                    Model(
+                      ..model,
+                      route:,
+                      pages: [page],
+                      forward_pages: [current_page, ..model.forward_pages],
+                      player:,
+                    ),
+                    effect.batch([page_effect, player_effect]),
                   )
                 }
                 [current_page, previous_page, ..pages]
@@ -280,7 +346,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   )
                 }
                 [current_page, previous_page, ..pages] -> {
-                  let #(page, page_effect) = new_page(page.init(ctx, route))
+                  let #(page, page_effect, player_command) =
+                    new_page(page.init(ctx, route))
+
+                  let #(player, player_effect) =
+                    run_player_command(model.player, player_command)
 
                   #(
                     Model(
@@ -288,9 +358,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                       route:,
                       pages: [page, ..pages],
                       forward_pages: [current_page, ..model.forward_pages],
+                      player:,
                     ),
                     effect.batch([
                       page_effect,
+                      player_effect,
                       remove_page(ctx, previous_page.1),
                     ]),
                   )
@@ -312,11 +384,17 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               media_token: model.media_token,
             )
 
-          let #(page, page_effect) = page.update(ctx, page, msg)
+          let #(page, page_effect, player_command) = page.update(ctx, page, msg)
+
+          let #(player, player_effect) =
+            run_player_command(model.player, player_command)
 
           #(
-            Model(..model, pages: list.key_set(model.pages, id, page)),
-            effect.map(page_effect, PageSentMsg(id:, msg: _)),
+            Model(..model, pages: list.key_set(model.pages, id, page), player:),
+            effect.batch([
+              effect.map(page_effect, PageSentMsg(id:, msg: _)),
+              player_effect,
+            ]),
           )
         }
         Error(_) -> #(model, effect.none())
@@ -332,9 +410,18 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           media_token: model.media_token,
         )
 
-      let #(page, page_effect) = page.update(ctx, page, msg)
+      let #(page, page_effect, player_command) = page.update(ctx, page, msg)
 
-      #(model, effect.map(page_effect, UninitPageSentMsg(page:, msg: _)))
+      let #(player, player_effect) =
+        run_player_command(model.player, player_command)
+
+      #(
+        Model(..model, player:),
+        effect.batch([
+          effect.map(page_effect, UninitPageSentMsg(page:, msg: _)),
+          player_effect,
+        ]),
+      )
     }
     ApiReturnedLogout -> #(
       model,
@@ -353,6 +440,17 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       let #(sync, sync_effect) = sync.update(model.sync, msg)
 
       #(Model(..model, sync:), sync_effect |> effect.map(SyncSentMsg))
+    }
+    PlayerSentMsg(msg) -> {
+      let #(player, player_effect) = player.update(model.player, msg)
+
+      #(Model(..model, player:), player_effect |> effect.map(PlayerSentMsg))
+    }
+    UserSentPlayerCommand(player_command) -> {
+      let #(player, player_effect) =
+        run_player_command(model.player, Some(player_command))
+
+      #(Model(..model, player:), player_effect)
     }
   }
 }
@@ -421,7 +519,35 @@ fn view(model: Model) -> Element(Msg) {
           attribute.class("flex min-h-0 flex-1"),
         ],
         [
-          debug_sidebar(),
+          html.aside(
+            [
+              attribute.class("flex flex-col justify-between bg-black/15"),
+            ],
+            [
+              html.div(
+                [
+                  attribute.class("flex flex-col gap-4 p-4 text-white"),
+                ],
+                [
+                  html.a([route.href(route.Home)], [html.text("Home")]),
+                  html.a([route.href(route.ListTracks)], [
+                    html.text("ListTracks"),
+                  ]),
+                  html.a([route.href(route.ListPlaylists)], [
+                    html.text("ListPlaylists"),
+                  ]),
+                  html.a([route.href(route.ListAlbums)], [
+                    html.text("ListAlbums"),
+                  ]),
+                  html.a([route.href(route.ListArtists)], [
+                    html.text("ListArtists"),
+                  ]),
+                  html.a([route.href(route.Logout)], [html.text("Logout")]),
+                ],
+              ),
+              player_view.side(ctx, model.player, UserSentPlayerCommand),
+            ],
+          ),
           case pages {
             [] -> element.none()
             [current_page, ..previous_pages] ->
@@ -568,7 +694,7 @@ fn view(model: Model) -> Element(Msg) {
           attribute.inert(model.route == route.Player),
         ],
         [
-          debug_playerbar(),
+          player_view.bar(model.player, UserSentPlayerCommand),
         ],
       ),
       loader_view.element(),
@@ -600,24 +726,6 @@ fn view(model: Model) -> Element(Msg) {
   )
 }
 
-fn debug_sidebar() -> Element(Msg) {
-  html.aside(
-    [attribute.class("flex flex-col gap-4 bg-black/15 p-4 text-white")],
-    [
-      html.a([route.href(route.Home)], [html.text("Home")]),
-      html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
-      html.a([route.href(route.ListPlaylists)], [
-        html.text("ListPlaylists"),
-      ]),
-      html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
-      html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
-      html.a([route.href(route.Player)], [html.text("Player")]),
-      html.a([route.href(route.Queue)], [html.text("Queue")]),
-      html.a([route.href(route.Logout)], [html.text("Logout")]),
-    ],
-  )
-}
-
 fn dummy_playerbar(open: Bool) -> Element(Msg) {
   html.div(
     [
@@ -631,18 +739,4 @@ fn dummy_playerbar(open: Bool) -> Element(Msg) {
     ],
     [],
   )
-}
-
-fn debug_playerbar() -> Element(Msg) {
-  html.div([attribute.class("flex h-15 gap-4 bg-black p-4 text-white")], [
-    html.a([route.href(route.Home)], [html.text("Home")]),
-    html.a([route.href(route.ListTracks)], [html.text("ListTracks")]),
-    html.a([route.href(route.ListPlaylists)], [
-      html.text("ListPlaylists"),
-    ]),
-    html.a([route.href(route.ListAlbums)], [html.text("ListAlbums")]),
-    html.a([route.href(route.ListArtists)], [html.text("ListArtists")]),
-    html.a([route.href(route.Player)], [html.text("Player")]),
-    html.a([route.href(route.Queue)], [html.text("Queue")]),
-  ])
 }

@@ -22,7 +22,7 @@ pub fn button(
       ),
       attribute.disabled(is_disabled),
       case variant {
-        Primary -> attribute.class("bg-primary")
+        Primary -> attribute.class("bg-button")
         Secondary -> attribute.class("bg-secondary")
         Neutral -> attribute.class("bg-neutral")
         Danger -> attribute.class("bg-danger")

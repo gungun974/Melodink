@@ -162,6 +162,7 @@ pub fn dummy_track(id: String) -> Track {
     added_at: timestamp.unix_epoch,
     score: 0.0,
     file_type: "",
+    audio_hash: "",
     sample_rate: 0,
     bit_rate: None,
     bits_per_raw_sample: None,
@@ -202,6 +203,7 @@ fn track_store() -> Store(TrackStore, _, _, _) {
         #("added_at", glindex.timestamp(track.added_at)),
         #("score", glindex.float(track.score)),
         #("file_type", glindex.string(track.file_type)),
+        #("audio_hash", glindex.string(track.audio_hash)),
         #("sample_rate", glindex.int(track.sample_rate)),
         #("bit_rate", case track.bit_rate {
           Some(bit_rate) -> glindex.int(bit_rate)
@@ -231,6 +233,7 @@ fn track_store() -> Store(TrackStore, _, _, _) {
       use added_at <- decode.field("added_at", glindex.timestamp_decoder())
       use score <- decode.optional_field("score", 0.0, decode.float)
       use file_type <- decode.field("file_type", decode.string)
+      use audio_hash <- decode.optional_field("audio_hash", "", decode.string)
       use sample_rate <- decode.field("sample_rate", decode.int)
       use bit_rate <- decode.optional_field(
         "bit_rate",
@@ -256,6 +259,7 @@ fn track_store() -> Store(TrackStore, _, _, _) {
         added_at:,
         score:,
         file_type:,
+        audio_hash:,
         sample_rate:,
         bit_rate:,
         bits_per_raw_sample:,

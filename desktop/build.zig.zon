@@ -13,6 +13,9 @@
             .hash = "N-V-__8AAEg0c2TYnl45ERm8qt0B6b-Rretjyf62AnCDkFMl",
             .lazy = true,
         },
+        .player = .{
+            .path = "../player",
+        },
         .webview = .{
             .url = "git+https://github.com/happystraw/zig-webview#fee55f395528b66338fa496c8131c1466b76c768",
             .hash = "webview-0.1.0-mgPxHGBfKQDfUGh2sTdiuIOVrBHRtvNZE4-B8NXoEWxA",

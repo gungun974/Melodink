@@ -135,6 +135,7 @@ fn track_decoder() -> decode.Decoder(Track) {
   use added_at <- decode.field("date_added", timestamp_decoder())
   use score <- decode.field("score", decode.float)
   use file_type <- decode.field("file_type", decode.string)
+  use audio_hash <- decode.field("file_signature", decode.string)
   use sample_rate <- decode.field("sample_rate", decode.int)
   use bit_rate <- decode.field("bit_rate", decode.optional(decode.int))
   use bits_per_raw_sample <- decode.field(
@@ -161,6 +162,7 @@ fn track_decoder() -> decode.Decoder(Track) {
     added_at:,
     score:,
     file_type:,
+    audio_hash:,
     sample_rate:,
     bit_rate:,
     bits_per_raw_sample:,

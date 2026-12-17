@@ -23,7 +23,7 @@ pub fn element(
       html.div([attribute.class("group flex items-center gap-4 px-4")], [
         icon.system_search([
           attribute.class(
-            "group-focus-within:text-primary h-5 w-5 shrink-0 text-neutral-300 group-focus-within:brightness-140",
+            "group-focus-within:text-primary h-5 w-5 shrink-0 text-neutral-300",
           ),
         ]),
         html.input([
@@ -43,7 +43,7 @@ pub fn element(
             html.button(
               [
                 attribute.class(
-                  "group-focus-within:text-primary -mr-4 flex shrink-0 cursor-pointer items-center self-stretch px-4 text-neutral-300 group-focus-within:brightness-140 hover:text-white",
+                  "group-focus-within:text-primary -mr-4 flex shrink-0 cursor-pointer items-center self-stretch px-4 text-neutral-300 hover:text-white",
                 ),
                 attribute.type_("button"),
                 attribute.disabled(is_disabled),

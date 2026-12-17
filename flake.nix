@@ -13,6 +13,8 @@
     };
 
     zig-overlay.url = "github:mitchellh/zig-overlay";
+
+    zls-overlay.url = "github:zigtools/zls/0.17.1";
   };
 
   outputs = {
@@ -20,6 +22,7 @@
     gitignore,
     flake-utils,
     zig-overlay,
+    zls-overlay,
     ...
   }:
     flake-utils.lib.eachDefaultSystem (system: let
@@ -32,7 +35,10 @@
         ];
       };
 
-      zig = pkgs.zigpkgs."0.17.0";
+      zig = pkgs.zigpkgs."0.17.1";
+      zls = zls-overlay.packages.${system}.zls.overrideAttrs (old: {
+        nativeBuildInputs = [zig];
+      });
     in {
       devShell = pkgs.mkShell {
         buildInputs =
@@ -46,6 +52,7 @@
             pkgs.pnpm
 
             zig
+            zls
             pkgs.zon2nix
 
             pkgs.pkg-config
