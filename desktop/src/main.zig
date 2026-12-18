@@ -16,7 +16,10 @@ pub fn main() !void {
 
     try w.navigate("https://127.0.0.1:1234");
 
-    player.mi_player_init();
+    const cache_directory = appCacheDirectory(std.heap.c_allocator);
+    defer if (cache_directory) |dir| std.heap.c_allocator.free(dir);
+
+    player.mi_player_init(if (cache_directory) |dir| dir.ptr else null);
 
     try w.bind(Webview, "player", playerCommand, w);
 
@@ -26,6 +29,40 @@ pub fn main() !void {
     try w.run();
 
     player.mi_player_free();
+}
+
+fn getEnv(name: [:0]const u8) ?[]const u8 {
+    const value = std.c.getenv(name.ptr) orelse return null;
+    const slice = std.mem.span(value);
+    return if (slice.len == 0) null else slice;
+}
+
+fn appCacheDirectory(allocator: std.mem.Allocator) ?[:0]u8 {
+    const app_name = "melodink";
+    const cache_name = "audio_caches";
+
+    const result = switch (builtin.os.tag) {
+        .linux => blk: {
+            if (getEnv("XDG_CACHE_HOME")) |xdg| {
+                if (std.fs.path.isAbsolute(xdg)) {
+                    break :blk std.fmt.allocPrintSentinel(allocator, "{s}/{s}/{s}", .{ xdg, app_name, cache_name }, 0);
+                }
+            }
+            const home = getEnv("HOME") orelse return null;
+            break :blk std.fmt.allocPrintSentinel(allocator, "{s}/.cache/{s}/{s}", .{ home, app_name, cache_name }, 0);
+        },
+        .macos => blk: {
+            const home = getEnv("HOME") orelse return null;
+            break :blk std.fmt.allocPrintSentinel(allocator, "{s}/Library/Caches/{s}/{s}", .{ home, app_name, cache_name }, 0);
+        },
+        .windows => blk: {
+            const local = getEnv("LOCALAPPDATA") orelse return null;
+            break :blk std.fmt.allocPrintSentinel(allocator, "{s}\\{s}\\{s}", .{ local, app_name, cache_name }, 0);
+        },
+        else => return null,
+    };
+
+    return result catch null;
 }
 
 fn playerCommand(ctx: *Webview, id: [:0]const u8, req: [:0]const u8) void {

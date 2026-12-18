@@ -59,7 +59,10 @@ function state_from_json(json) {
 }
 
 function audio_to_json(audio) {
-  return { id: Audio$Audio$id(audio), audio_hash: Audio$Audio$audio_hash(audio) };
+  return {
+    id: Audio$Audio$id(audio),
+    audio_hash: Audio$Audio$audio_hash(audio),
+  };
 }
 
 function option_to_json(option, map) {
@@ -158,7 +161,6 @@ export function player_skip_to_next() {
 export function player_set_audios(
   server_url,
   media_token,
-  cache_directory,
   previous_audio,
   current_audio,
   next_audios,
@@ -167,7 +169,6 @@ export function player_set_audios(
     command: "set_audios",
     server_url,
     media_token,
-    cache_directory: option_to_json(cache_directory, (directory) => directory),
     previous: option_to_json(previous_audio, audio_to_json),
     current: option_to_json(current_audio, audio_to_json),
     nexts: next_audios.toArray().map(audio_to_json),

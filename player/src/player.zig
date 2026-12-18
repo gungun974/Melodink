@@ -57,7 +57,17 @@ const TrackManager = struct {
 
     protected_opened_cache_paths: CacheAVIO.ProtectedOpenedPathsList,
 
-    pub fn init(allocator: std.mem.Allocator, io: std.Io) Self {
+    cache_directory: ?[]const u8,
+
+    pub fn init(allocator: std.mem.Allocator, io: std.Io, cache_directory: ?[]const u8) !Self {
+        var internal_cache_directory: ?[]u8 = null;
+
+        if (cache_directory != null) {
+            internal_cache_directory = try allocator.alloc(u8, cache_directory.?.len);
+            std.mem.copyBackwards(u8, internal_cache_directory.?, cache_directory.?);
+        }
+        errdefer if (cache_directory != null) allocator.free(cache_directory.?);
+
         return .{
             .allocator = allocator,
             .io = io,
@@ -66,6 +76,8 @@ const TrackManager = struct {
             .next_tracks = .empty,
 
             .protected_opened_cache_paths = CacheAVIO.ProtectedOpenedPathsList.init(allocator, io),
+
+            .cache_directory = cache_directory,
         };
     }
 
@@ -80,6 +92,10 @@ const TrackManager = struct {
         self.manage_loaded_tracks.deinit();
 
         self.protected_opened_cache_paths.deinit();
+
+        if (self.cache_directory != null) {
+            self.allocator.free(self.cache_directory.?);
+        }
     }
 
     fn freeTrack(self: *Self, track: *Track) void {
@@ -94,7 +110,7 @@ const TrackManager = struct {
         return std.mem.eql(u8, a.?, b.?);
     }
 
-    pub fn loads(self: *Self, server_url: []const u8, media_token: []const u8, cache_directory: ?[]const u8, previous_request: ?MelodinkTrackRequest, current_request: ?MelodinkTrackRequest, next_requests: []const MelodinkTrackRequest, quality: TrackQuality, pool: *ThreadPool) !void {
+    pub fn loads(self: *Self, server_url: []const u8, media_token: []const u8, previous_request: ?MelodinkTrackRequest, current_request: ?MelodinkTrackRequest, next_requests: []const MelodinkTrackRequest, quality: TrackQuality, pool: *ThreadPool) !void {
         var requests: std.ArrayList(MelodinkTrackRequest) = .empty;
         defer requests.deinit(self.allocator);
 
@@ -149,7 +165,7 @@ const TrackManager = struct {
                 const new_track = try self.allocator.create(Track);
                 errdefer self.allocator.destroy(new_track);
 
-                new_track.* = try Track.new(self.allocator, self.io, request.id, quality, server_url, null, request.audio_hash, cache_directory, media_token, &self.protected_opened_cache_paths);
+                new_track.* = try Track.new(self.allocator, self.io, request.id, quality, server_url, null, request.audio_hash, self.cache_directory, media_token, &self.protected_opened_cache_paths);
 
                 try self.manage_loaded_tracks.put(new_track.id, new_track);
             }
@@ -328,11 +344,11 @@ pub const Player = struct {
         self.sendEvent("{{\"event\":\"test\",\"message\":\"hoi\"}}", .{});
     }
 
-    pub fn new(allocator: std.mem.Allocator, io: std.Io) !Self {
+    pub fn new(allocator: std.mem.Allocator, io: std.Io, cache_directory: ?[]const u8) !Self {
         const track_manager = try allocator.create(TrackManager);
         errdefer allocator.destroy(track_manager);
 
-        track_manager.* = TrackManager.init(allocator, io);
+        track_manager.* = try TrackManager.init(allocator, io, cache_directory);
 
         const pool = try allocator.create(ThreadPool);
         errdefer allocator.destroy(pool);
@@ -601,11 +617,11 @@ pub const Player = struct {
         self.sendEventUpdateState(if (manager.current_track) |track| track.getStatus() else .idle, true);
     }
 
-    pub fn setAudios(self: *Self, server_url: []const u8, media_token: []const u8, cache_directory: ?[]const u8, previous_request: ?MelodinkTrackRequest, current_request: ?MelodinkTrackRequest, next_requests: []const MelodinkTrackRequest) !void {
+    pub fn setAudios(self: *Self, server_url: []const u8, media_token: []const u8, previous_request: ?MelodinkTrackRequest, current_request: ?MelodinkTrackRequest, next_requests: []const MelodinkTrackRequest) !void {
         self.tracks_mutex.lock(self.io) catch unreachable;
         defer self.tracks_mutex.unlock(self.io);
 
-        try self.track_manager.loads(server_url, media_token, cache_directory, previous_request, current_request, next_requests, self.target_quality, self.pool_threads);
+        try self.track_manager.loads(server_url, media_token, previous_request, current_request, next_requests, self.target_quality, self.pool_threads);
     }
 
     pub fn setEqualizer(self: *Self, enable: bool, frequencies: []const f64, gains: []const f64) !void {
@@ -1089,7 +1105,7 @@ test "verify setAudios" {
     var threaded: std.Io.Threaded = .init(t.allocator, .{});
     defer threaded.deinit();
 
-    var player = try Player.new(t.allocator, threaded.io());
+    var player = try Player.new(t.allocator, threaded.io(), null);
     defer player.free();
 
     const server_url = "https://melodink.com";
@@ -1098,7 +1114,7 @@ test "verify setAudios" {
 
     try t.expectEqual(null, track_manager.current_track);
 
-    try player.setAudios(server_url, "", null, null, .{ .id = "1" }, &.{});
+    try player.setAudios(server_url, "", null, .{ .id = "1" }, &.{});
 
     const track1 = track_manager.manage_loaded_tracks.get("1").?;
 
@@ -1107,7 +1123,7 @@ test "verify setAudios" {
     try t.expectEqual(null, track_manager.previous_track);
     try t.expectEqual(0, track_manager.next_tracks.items.len);
 
-    try player.setAudios(server_url, "", null, null, .{ .id = "1" }, &.{ .{ .id = "2" }, .{ .id = "3" } });
+    try player.setAudios(server_url, "", null, .{ .id = "1" }, &.{ .{ .id = "2" }, .{ .id = "3" } });
 
     const track2 = track_manager.manage_loaded_tracks.get("2").?;
     const track3 = track_manager.manage_loaded_tracks.get("3").?;
@@ -1132,19 +1148,19 @@ test "verify setAudios" {
     try t.expectEqual(track3, track_manager.next_tracks.items[0]);
     try t.expectEqual(track2, track_manager.next_tracks.items[1]);
 
-    try player.setAudios(server_url, "", null, .{ .id = "2" }, .{ .id = "3" }, &.{.{ .id = "88" }});
+    try player.setAudios(server_url, "", .{ .id = "2" }, .{ .id = "3" }, &.{.{ .id = "88" }});
 
     try t.expectEqual(3, track_manager.manage_loaded_tracks.count());
     try t.expectEqual(track2, track_manager.previous_track.?);
     try t.expectEqual(track3, track_manager.current_track.?);
     try t.expectEqual(track_manager.manage_loaded_tracks.get("88").?, track_manager.next_tracks.items[0]);
 
-    try player.setAudios(server_url, "", null, null, .{ .id = "88" }, &.{.{ .id = "88" }});
+    try player.setAudios(server_url, "", null, .{ .id = "88" }, &.{.{ .id = "88" }});
 
     try t.expectEqual(1, track_manager.manage_loaded_tracks.count());
     try t.expectEqual(track_manager.current_track.?, track_manager.next_tracks.items[0]);
 
-    try player.setAudios(server_url, "", null, null, null, &.{});
+    try player.setAudios(server_url, "", null, null, &.{});
 
     try t.expectEqual(0, track_manager.manage_loaded_tracks.count());
     try t.expectEqual(null, track_manager.current_track);

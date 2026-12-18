@@ -68,7 +68,6 @@ pub fn player_skip_to_next() -> Promise(Nil)
 pub fn player_set_audios(
   server_url server_url: String,
   media_token media_token: String,
-  cache_directory cache_directory: Option(String),
   previous_audio previous_audio: Option(Audio),
   current_audio current_audio: Option(Audio),
   next_audios next_audios: List(Audio),

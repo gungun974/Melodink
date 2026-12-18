@@ -292,7 +292,6 @@ fn sync_player_audios(player: Player) {
   native.player_set_audios(
     server_url: player.server_url,
     media_token: player.media_token |> option.unwrap(""),
-    cache_directory: None,
     previous_audio:,
     current_audio:,
     next_audios: list.append(

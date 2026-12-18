@@ -332,7 +332,7 @@ pub const Track = struct {
             errdefer self.http_avio.deinit();
 
             if (ENABLE_CACHE and self.audio_hash != null and self.cache_path != null) {
-                const cache_key = try std.fmt.allocPrint(self.allocator, "{s}-{}-{s}", .{ self.id, self.quality, self.audio_hash.? });
+                const cache_key = try std.fmt.allocPrint(self.allocator, "{s}-{s}", .{ self.audio_hash.?, @tagName(self.quality) });
                 defer self.allocator.free(cache_key);
 
                 try self.cache_avio.init(self.cache_path.?, cache_key, self.http_avio.avio_ctx);
