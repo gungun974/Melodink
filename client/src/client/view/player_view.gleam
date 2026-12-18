@@ -12,13 +12,9 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 
-pub fn side(
-  ctx: Context,
-  player: Player,
-  _command_to_msg: fn(Command) -> msg,
-) -> Element(msg) {
-  case player.current_track(player) {
-    None -> element.none()
+pub fn side(ctx: Context, _command_to_msg: fn(Command) -> msg) -> Element(msg) {
+  case player.current_track(ctx.player) {
+    None -> html.div([attribute.class("w-55")], [])
     Some(track) ->
       html.div(
         [
@@ -48,10 +44,10 @@ pub fn side(
   }
 }
 
-pub fn bar(player: Player, command_to_msg: fn(Command) -> msg) -> Element(msg) {
+pub fn bar(ctx: Context, command_to_msg: fn(Command) -> msg) -> Element(msg) {
   html.div([attribute.class("flex h-15 items-center bg-black text-white")], [
     html.div([attribute.class("flex w-55 items-center justify-between p-4")], [
-      case player.shuffle(player) {
+      case player.shuffle(ctx.player) {
         player.NoShuffle ->
           html.button(
             [
@@ -86,7 +82,7 @@ pub fn bar(player: Player, command_to_msg: fn(Command) -> msg) -> Element(msg) {
           icon.media_skip_backward([attribute.class("h-5")]),
         ],
       ),
-      case player.is_paused(player) {
+      case player.is_paused(ctx.player) {
         True ->
           html.button(
             [
@@ -118,7 +114,7 @@ pub fn bar(player: Player, command_to_msg: fn(Command) -> msg) -> Element(msg) {
           icon.media_skip_forward([attribute.class("h-5")]),
         ],
       ),
-      case player.loop(player) {
+      case player.loop(ctx.player) {
         player.NoLoop ->
           html.button(
             [
@@ -154,8 +150,8 @@ pub fn bar(player: Player, command_to_msg: fn(Command) -> msg) -> Element(msg) {
     ]),
     html.div([attribute.class("flex-1")], [
       seekbar_component.element(
-        playback: player.playback(player),
-        duration: case player.current_track(player) {
+        playback: player.playback(ctx.player),
+        duration: case player.current_track(ctx.player) {
           Some(track) -> track.duration
           None -> duration.milliseconds(0)
         },

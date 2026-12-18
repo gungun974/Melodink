@@ -5,7 +5,6 @@ import lustre/element/html
 import lustre/event
 
 pub fn element(
-  type_ type_: String,
   label label: String,
   value value: String,
   on_change on_change: fn(String) -> msg,
@@ -30,7 +29,8 @@ pub fn element(
           attribute.class(
             "peer flex min-h-10 min-w-0 flex-1 items-center border-none pt-3 text-sm text-white outline-none",
           ),
-          attribute.type_(type_),
+          attribute.spellcheck(False),
+          attribute.type_("search"),
           attribute.placeholder(" "),
           attribute.value(value),
           event.on_input(on_change),

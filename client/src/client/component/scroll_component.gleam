@@ -49,7 +49,7 @@ pub fn virtual_list(
   to_msg: fn(VirtualList) -> msg,
   array array: iv.Array(item),
   height height: Float,
-  view view: fn(item) -> #(String, element.Element(msg)),
+  view view: fn(Int, item) -> #(String, element.Element(msg)),
 ) -> Element(msg) {
   let size = iv.size(array)
 
@@ -85,7 +85,9 @@ pub fn virtual_list(
       ),
       keyed.fragment(
         iv.slice_clamped(array, start, end - start)
-        |> iv.fold_right([], fn(acc, item) { [view(item), ..acc] }),
+        |> iv.index_fold_right([], fn(acc, item, index) {
+          [view(index, item), ..acc]
+        }),
       ),
       html.div(
         [
@@ -426,7 +428,9 @@ fn view(model: Model) {
                 [
                   html.div(
                     [
-                      attribute.class("group absolute top-0 right-0 h-full w-2.5"),
+                      attribute.class(
+                        "group absolute top-0 right-0 h-full w-2.5",
+                      ),
                       event.on("mousedown", {
                         use offset_y <- decode.field("offsetY", decode.float)
                         decode.success(TrackPressed(offset_y:))

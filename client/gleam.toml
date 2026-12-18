@@ -17,6 +17,7 @@ margot = ">= 1.0.0 and < 2.0.0"
 glindex = ">= 1.0.0 and < 2.0.0"
 gleam_time = ">= 1.11.0 and < 2.0.0"
 iv = ">= 1.4.4 and < 2.0.0"
+intldate = ">= 2.0.0 and < 3.0.0"
 
 [dev_dependencies]
 lustre_dev_tools = ">= 2.4.0 and < 3.0.0"

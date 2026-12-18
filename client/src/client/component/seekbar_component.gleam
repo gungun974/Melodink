@@ -1,3 +1,4 @@
+import client/helper
 import client/moment.{type Moment}
 import client/player.{type Playback, Paused, Playing}
 import gleam/dynamic.{type Dynamic}
@@ -6,7 +7,6 @@ import gleam/float
 import gleam/int
 import gleam/json
 import gleam/option.{type Option, None, Some}
-import gleam/string
 import gleam/time/duration.{type Duration}
 import lustre
 import lustre/attribute
@@ -281,7 +281,7 @@ fn view(model: Model) {
 
   html.div([attribute.class("flex items-center gap-3 text-white select-none")], [
     html.span([attribute.class("text-xs-light")], [
-      html.text(duration_to_time(position)),
+      html.text(helper.duration_to_time(position)),
     ]),
     html.div(
       [
@@ -407,7 +407,7 @@ fn view(model: Model) {
           False -> ""
         }),
         html.text(
-          duration_to_time(case model.show_remaining {
+          helper.duration_to_time(case model.show_remaining {
             True -> duration.subtract(model.duration, position)
             False -> model.duration
           }),
@@ -415,27 +415,4 @@ fn view(model: Model) {
       ],
     ),
   ])
-}
-
-pub fn duration_to_time(duration: Duration) -> String {
-  let seconds =
-    duration |> duration.to_seconds |> float.truncate |> int.absolute_value
-
-  let hours = seconds / 3600
-  let minutes = { seconds / 60 } % 60
-  let secs = string.pad_start(int.to_string(seconds % 60), 2, "0")
-
-  case seconds <= -1 {
-    True -> "-"
-    False -> ""
-  }
-  <> case hours > 0 {
-    True ->
-      int.to_string(hours)
-      <> ":"
-      <> string.pad_start(int.to_string(minutes), 2, "0")
-      <> ":"
-      <> secs
-    False -> int.to_string(minutes) <> ":" <> secs
-  }
 }

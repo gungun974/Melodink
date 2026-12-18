@@ -98,13 +98,14 @@ fn init(
 ) -> #(Model, Effect(Msg)) {
   let #(server, route, locale, db, media_token) = args
 
-  let ctx = Context(current_route: route, locale:, db:, server:, media_token:)
-
-  let #(page, page_effect, player_command) = new_page(page.init(ctx, route))
-
   let #(sync, sync_effect) = sync.init(server.url, db)
 
   let #(player, player_effect) = player.init(server.url, media_token)
+
+  let ctx =
+    Context(current_route: route, locale:, db:, server:, media_token:, player:)
+
+  let #(page, page_effect, player_command) = new_page(page.init(ctx, route))
 
   let #(player, player_command_effect) =
     run_player_command(player, player_command)
@@ -196,6 +197,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   db: model.db,
                   server: model.server,
                   media_token: model.media_token,
+                  player: model.player,
                 )
 
               let #(page, page_effect, player_command) =
@@ -232,6 +234,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   db: model.db,
                   server: model.server,
                   media_token: model.media_token,
+                  player: model.player,
                 )
 
               let #(page, page_effect, player_command) =
@@ -269,6 +272,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   db: model.db,
                   server: model.server,
                   media_token: model.media_token,
+                  player: model.player,
                 )
 
               case list.key_pop(model.forward_pages, page_id) {
@@ -310,6 +314,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
                   db: model.db,
                   server: model.server,
                   media_token: model.media_token,
+                  player: model.player,
                 )
 
               case model.pages {
@@ -382,6 +387,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
               db: model.db,
               server: model.server,
               media_token: model.media_token,
+              player: model.player,
             )
 
           let #(page, page_effect, player_command) = page.update(ctx, page, msg)
@@ -408,6 +414,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           db: model.db,
           server: model.server,
           media_token: model.media_token,
+          player: model.player,
         )
 
       let #(page, page_effect, player_command) = page.update(ctx, page, msg)
@@ -493,6 +500,7 @@ fn view(model: Model) -> Element(Msg) {
       db: model.db,
       server: model.server,
       media_token: model.media_token,
+      player: model.player,
     )
 
   let pages = model.pages
@@ -545,7 +553,7 @@ fn view(model: Model) -> Element(Msg) {
                   html.a([route.href(route.Logout)], [html.text("Logout")]),
                 ],
               ),
-              player_view.side(ctx, model.player, UserSentPlayerCommand),
+              player_view.side(ctx, UserSentPlayerCommand),
             ],
           ),
           case pages {
@@ -694,7 +702,7 @@ fn view(model: Model) -> Element(Msg) {
           attribute.inert(model.route == route.Player),
         ],
         [
-          player_view.bar(model.player, UserSentPlayerCommand),
+          player_view.bar(ctx, UserSentPlayerCommand),
         ],
       ),
       loader_view.element(),
@@ -709,16 +717,7 @@ fn view(model: Model) -> Element(Msg) {
           },
         ],
         [
-          sync.view(
-            Context(
-              current_route: model.route,
-              locale: model.locale,
-              db: model.db,
-              server: model.server,
-              media_token: model.media_token,
-            ),
-            model.sync,
-          )
+          sync.view(ctx, model.sync)
           |> element.map(SyncSentMsg),
         ],
       ),

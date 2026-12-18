@@ -209,7 +209,7 @@ pub fn command(player: Player, command: Command) -> #(Player, Effect(Msg)) {
         player,
         effect.from(fn(_) {
           sync_player_audios(player)
-          // |> promise.await(fn(_) { native.player_play() })
+          |> promise.await(fn(_) { native.player_play() })
           Nil
         }),
       )
