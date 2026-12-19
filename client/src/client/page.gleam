@@ -1,6 +1,7 @@
 import client/context.{type Context}
 import client/page/demo_page
 import client/page/home_page
+import client/page/list_albums_page
 import client/page/list_tracks_page
 import client/player
 import client/route.{type Route}
@@ -19,6 +20,7 @@ pub opaque type Page {
   Queue(model: demo_page.Model)
 
   ListTracks(model: list_tracks_page.Model)
+  ListAlbums(model: list_albums_page.Model)
 
   Demo(model: demo_page.Model)
 
@@ -54,7 +56,7 @@ pub fn init(
     route.ShowPlaylist(id:) -> todo
 
     route.ListAlbums ->
-      lift_model(demo_page.init(ctx, "ListAlbums"), Demo, DemoPageSentMsg)
+      lift_model(list_albums_page.init(ctx), ListAlbums, ListAlbumsPageSentMsg)
     route.ShowAlbum(id:) -> todo
 
     route.ListArtists ->
@@ -96,6 +98,7 @@ pub opaque type Msg {
   PlayerPageSentMsg(demo_page.Msg)
   QueuePageSentMsg(demo_page.Msg)
   ListTracksPageSentMsg(list_tracks_page.Msg)
+  ListAlbumsPageSentMsg(list_albums_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
 
@@ -117,6 +120,10 @@ pub fn update(
     ListTracks(model), ListTracksPageSentMsg(msg) -> {
       list_tracks_page.update(ctx, model, msg)
       |> lift_model(ListTracks, ListTracksPageSentMsg)
+    }
+    ListAlbums(model), ListAlbumsPageSentMsg(msg) -> {
+      list_albums_page.update(ctx, model, msg)
+      |> lift_model(ListAlbums, ListAlbumsPageSentMsg)
     }
 
     Demo(model), DemoPageSentMsg(msg) -> {
@@ -146,6 +153,10 @@ pub fn view(ctx: Context, page: Page) -> Element(Msg) {
     ListTracks(model:) -> {
       list_tracks_page.view(ctx, model)
       |> element.map(ListTracksPageSentMsg)
+    }
+    ListAlbums(model:) -> {
+      list_albums_page.view(ctx, model)
+      |> element.map(ListAlbumsPageSentMsg)
     }
 
     Demo(model:) -> {

@@ -54,8 +54,7 @@ class VirtualListElement extends HTMLElement {
     super();
 
     this.container = null;
-    this.lastTop = null;
-    this.lastVisibleHeight = null;
+    this.lastDetail = null;
     this.running = 0;
     this.frame = null;
 
@@ -78,8 +77,7 @@ class VirtualListElement extends HTMLElement {
       return;
     }
 
-    this.lastTop = null;
-    this.lastVisibleHeight = null;
+    this.lastDetail = null;
     this.running = 0;
 
     this.container.addEventListener("scroll", this.emit, { passive: true });
@@ -172,18 +170,28 @@ class VirtualListElement extends HTMLElement {
       this.container.clientHeight - Math.max(0, -relativeTop),
     );
 
-    if (top === this.lastTop && visibleHeight === this.lastVisibleHeight) {
+    const detail = this.buildDetail(top, visibleHeight, selfRect);
+
+    if (
+      this.lastDetail !== null &&
+      Object.keys(detail).every((key) => detail[key] === this.lastDetail[key])
+    ) {
       return;
     }
 
-    this.lastTop = top;
-    this.lastVisibleHeight = visibleHeight;
+    this.lastDetail = detail;
 
-    this.dispatchEvent(
-      new CustomEvent("scroll-change", {
-        detail: { top, visible_height: visibleHeight },
-      }),
-    );
+    this.dispatchEvent(new CustomEvent("scroll-change", { detail }));
+  }
+
+  buildDetail(top, visibleHeight) {
+    return { top, visible_height: visibleHeight };
+  }
+}
+
+class VirtualGridElement extends VirtualListElement {
+  buildDetail(top, visibleHeight, selfRect) {
+    return { top, visible_height: visibleHeight, width: selfRect.width };
   }
 }
 
@@ -191,10 +199,18 @@ export function registerVirtualList() {
   if (!customElements.get("virtual-list")) {
     customElements.define("virtual-list", VirtualListElement);
   }
+
+  if (!customElements.get("virtual-grid")) {
+    customElements.define("virtual-grid", VirtualGridElement);
+  }
 }
 
 export function setScrollTop(root, top) {
   root.host.scrollTop = top;
+
+  for (const list of root.host.querySelectorAll("virtual-list, virtual-grid")) {
+    list.emit();
+  }
 }
 
 export function setTimeout(delayMs, callback) {

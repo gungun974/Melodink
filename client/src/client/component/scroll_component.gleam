@@ -78,7 +78,7 @@ pub fn virtual_list(
         [
           attribute.style(
             "height",
-            float.to_string(int.to_float(start) *. 50.0) <> "px",
+            float.to_string(int.to_float(start) *. height) <> "px",
           ),
         ],
         [],
@@ -93,7 +93,125 @@ pub fn virtual_list(
         [
           attribute.style(
             "height",
-            float.to_string(int.to_float(size - end) *. 50.0) <> "px",
+            float.to_string(int.to_float(size - end) *. height) <> "px",
+          ),
+        ],
+        [],
+      ),
+    ],
+  )
+}
+
+pub opaque type VirtualGrid {
+  VirtualGrid(top: Float, visible_height: Float, width: Float)
+}
+
+pub fn new_virtual_grid() -> VirtualGrid {
+  VirtualGrid(top: 0.0, visible_height: 0.0, width: 0.0)
+}
+
+pub fn virtual_grid(
+  virtual_grid: VirtualGrid,
+  to_msg: fn(VirtualGrid) -> msg,
+  array array: iv.Array(item),
+  max_cell_width max_cell_width: Float,
+  gap_x gap_x: Float,
+  gap_y gap_y: Float,
+  ratio ratio: Float,
+  view view: fn(Int, item) -> #(String, element.Element(msg)),
+) -> Element(msg) {
+  let size = iv.size(array)
+
+  let width = virtual_grid.width
+
+  let raw = width /. max_cell_width
+
+  let columns = case raw <=. 1.5 {
+    True -> 1
+    False -> float.truncate(raw) + 1
+  }
+  let columns_float = int.to_float(columns)
+
+  let cell_width =
+    { width -. { columns_float -. 1.0 } *. gap_x } /. columns_float
+  let cell_height = cell_width /. ratio
+  let stride = cell_height +. gap_y
+
+  let rows = { size + columns - 1 } / columns
+
+  let row_offset = { virtual_grid.top /. stride } |> float.truncate
+  let row_count =
+    float.ceiling(virtual_grid.visible_height /. stride) |> float.truncate
+
+  let start_row = int.max(0, row_offset - 2)
+  let end_row = int.min(rows, row_offset + row_count + 2)
+
+  let start = start_row * columns
+  let end = int.min(size, end_row * columns)
+
+  element.element(
+    "virtual-grid",
+    [
+      event.on("scroll-change", {
+        use virtual_grid <- decode.field("detail", {
+          use top <- decode.field("top", decode.float)
+          use visible_height <- decode.field("visible_height", decode.float)
+          use width <- decode.field("width", decode.float)
+          decode.success(VirtualGrid(top:, visible_height:, width:))
+        })
+        decode.success(to_msg(virtual_grid))
+      }),
+    ],
+    [
+      html.div(
+        [
+          attribute.style(
+            "height",
+            float.to_string(int.to_float(start_row) *. stride) <> "px",
+          ),
+        ],
+        [],
+      ),
+      keyed.div(
+        [
+          attribute.style("display", "grid"),
+          attribute.style(
+            "grid-template-columns",
+            "repeat("
+              <> int.to_string(columns)
+              <> ", "
+              <> float.to_string(cell_width)
+              <> "px)",
+          ),
+          attribute.style("column-gap", float.to_string(gap_x) <> "px"),
+          attribute.style("row-gap", float.to_string(gap_y) <> "px"),
+        ],
+        iv.slice_clamped(array, start, int.max(0, end - start))
+          |> iv.index_fold_right([], fn(acc, item, index) {
+            let #(key, child) = view(start + index, item)
+            [
+              #(
+                key,
+                html.div(
+                  [
+                    attribute.style(
+                      "height",
+                      float.to_string(cell_height) <> "px",
+                    ),
+                  ],
+                  [child],
+                ),
+              ),
+              ..acc
+            ]
+          }),
+      ),
+      html.div(
+        [
+          attribute.style(
+            "height",
+            float.to_string(int.to_float(int.max(0, rows - end_row)) *. stride)
+              <> "px",
           ),
         ],
         [],
@@ -137,6 +255,7 @@ type Model {
     show: Bool,
     keep_visible: Bool,
     hide_generation: Int,
+    root: Option(Dynamic),
   )
 }
 
@@ -154,8 +273,10 @@ fn init(_) -> #(Model, Effect(Msg)) {
       show: False,
       keep_visible: False,
       hide_generation: 0,
+      root: None,
     ),
     effect.before_paint(fn(dispatch, root) {
+      dispatch(RootReady(root))
       on_scroll_or_resize(root, fn() {
         let #(top, outer_height, inner_height, padding_right, right) =
           get_scroll_data(root)
@@ -192,6 +313,7 @@ type Msg {
     padding_right: Float,
     right: Float,
   )
+  RootReady(root: Dynamic)
   ScrollIdle(generation: Int)
   TrackPressed(offset_y: Float)
   CursorEntered(x: Float, y: Float)
@@ -234,6 +356,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           )
         }
       }
+    RootReady(root:) -> #(Model(..model, root: Some(root)), effect.none())
     ScrollIdle(generation:) ->
       case generation == model.hide_generation {
         False -> #(model, effect.none())
@@ -271,9 +394,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           show: True,
         ),
         effect.batch([
-          effect.before_paint(fn(_dispatch, root) {
-            set_scroll_top(root, scroll_top)
-          }),
+          scroll_to(model, scroll_top),
           effect.before_paint(fn(dispatch, _root) {
             listen_pointer_drag(
               fn(x, y) { dispatch(CursorMoved(x:, y:)) },
@@ -323,9 +444,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
           #(
             Model(..model, cursor: #(x, y), show: True),
-            effect.before_paint(fn(_dispatch, root) {
-              set_scroll_top(root, scroll_top)
-            }),
+            scroll_to(model, scroll_top),
           )
         }
       }
@@ -364,6 +483,14 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         }),
       )
     }
+  }
+}
+
+fn scroll_to(model: Model, top: Float) -> Effect(Msg) {
+  case model.root {
+    Some(root) -> effect.from(fn(_dispatch) { set_scroll_top(root, top) })
+    None ->
+      effect.before_paint(fn(_dispatch, root) { set_scroll_top(root, top) })
   }
 }
 

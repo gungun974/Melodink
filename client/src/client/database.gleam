@@ -7,6 +7,7 @@ import gleam/dynamic/decode
 import gleam/javascript/promise.{type Promise}
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/order
 import gleam/result
 import gleam/time/calendar
 import gleam/time/duration.{type Duration}
@@ -408,6 +409,78 @@ pub fn load_albums_from_tracks(
   )
 }
 
+pub fn list_all_albums(
+  db: glindex.Database,
+  to_msg: fn(Result(List(Album), TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, track_store) = transaction.store(tx, track_store())
+  let #(tx, album_store) = transaction.store(tx, album_store())
+  let #(tx, artist_store) = transaction.store(tx, artist_store())
+
+  let track_added_at_index =
+    transaction.index(track_store, track_added_at_index())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        use albums <- promise.try_await(store.get_all(
+          tx,
+          album_store,
+          glindex.All,
+          None,
+        ))
+        use tracks <- promise.try_await(index.get_all(
+          tx,
+          track_added_at_index,
+          glindex.All,
+          None,
+        ))
+        load_artists_from_albums(
+          tx,
+          artist_store,
+          sort_albums_by_newest(albums, tracks),
+        )
+      }
+    }
+    |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+  }
+
+  Nil
+}
+
+fn sort_albums_by_newest(
+  albums: List(Album),
+  tracks: List(Track),
+) -> List(Album) {
+  let latest_by_album =
+    list.fold(tracks, dict.new(), fn(acc, track) {
+      list.fold(track.albums, acc, fn(acc, album) {
+        case dict.get(acc, album.id) {
+          Ok(latest) ->
+            case timestamp.compare(track.added_at, latest) {
+              order.Gt -> dict.insert(acc, album.id, track.added_at)
+              _ -> acc
+            }
+          Error(_) -> dict.insert(acc, album.id, track.added_at)
+        }
+      })
+    })
+
+  list.sort(albums, fn(a, b) {
+    case dict.get(latest_by_album, a.id), dict.get(latest_by_album, b.id) {
+      Error(_), Error(_) -> order.Eq
+      Error(_), Ok(_) -> order.Lt
+      Ok(_), Error(_) -> order.Gt
+      Ok(a), Ok(b) -> timestamp.compare(b, a)
+    }
+  })
+}
+
 //! ARTIST ----------------------------------------------------------------------
 
 pub fn dummy_artist(id: String) -> Artist {
@@ -491,6 +564,51 @@ pub fn load_artists_from_tracks(
         Track(
           ..track,
           artists: list.map(track.artists, fn(artist) {
+            dict.get(artists_by_id, artist.id) |> result.unwrap(artist)
+          }),
+        )
+      })
+    }),
+  )
+}
+
+pub fn load_artists_from_albums(
+  tx: Transaction(rw, upgrade),
+  artist_store: TransactionStore(any, key_mode, Artist, String),
+  albums: List(Album),
+) -> Promise(Result(List(Album), TransactionError)) {
+  let artist_ids =
+    albums
+    |> list.flat_map(fn(album) {
+      list.map(album.artists, fn(artist) { artist.id })
+    })
+    |> list.unique
+
+  promise.await_list(
+    list.map(artist_ids, fn(id) {
+      store.get(tx, artist_store, glindex.Only(id))
+      |> promise.map(fn(result) {
+        case result {
+          Ok(artist) -> Ok(Some(artist))
+          Error(transaction.NotFoundError) -> Ok(None)
+          Error(error) -> Error(error)
+        }
+      })
+    }),
+  )
+  |> promise.map(result.all)
+  |> promise.map(
+    result.map(_, fn(artists) {
+      let artists_by_id =
+        artists
+        |> option.values
+        |> list.map(fn(artist) { #(artist.id, artist) })
+        |> dict.from_list
+
+      list.map(albums, fn(album) {
+        Album(
+          ..album,
+          artists: list.map(album.artists, fn(artist) {
             dict.get(artists_by_id, artist.id) |> result.unwrap(artist)
           }),
         )
