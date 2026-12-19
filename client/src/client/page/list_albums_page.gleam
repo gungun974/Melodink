@@ -152,18 +152,19 @@ pub fn view(ctx: Context, model: Model) -> Element(Msg) {
         gap_x: 16.0,
         gap_y: 16.0,
         ratio: 200.0 /. 262.0,
-        view: fn(_, album) {
+        view: fn(_, album, size) {
           #(
             album.id,
             html.a(
               [
-                attribute.class("flex h-full flex-col hover:bg-white/4"),
+                attribute.class("flex flex-col hover:bg-white/4"),
+                size,
                 route.href(route.ShowAlbum(album.id)),
               ],
               [
                 image_view.network(
                   ctx,
-                  url: "/album/" <> album.id <> "/cover",
+                  url: "/album/" <> album.id <> "/cover/medium",
                   attributes: [attribute.class("flex-1")],
                 ),
                 html.h2(

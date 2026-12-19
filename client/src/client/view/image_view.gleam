@@ -19,6 +19,7 @@ pub fn network(
         <> uri.percent_encode(media_token)
       None -> ctx.server.url <> url
     }),
+    attribute.attribute("decoding", "async"),
     ..attributes
   ])
 }

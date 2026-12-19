@@ -50,6 +50,8 @@ export function onScrollOrResize(root, callback) {
 }
 
 class VirtualListElement extends HTMLElement {
+  static observedAttributes = ["stride"];
+
   constructor() {
     super();
 
@@ -88,6 +90,10 @@ class VirtualListElement extends HTMLElement {
     this.mutationObserver.observe(this.container, { childList: true });
     this.observeSiblings();
 
+    this.emit();
+  }
+
+  attributeChangedCallback() {
     this.emit();
   }
 
@@ -172,14 +178,20 @@ class VirtualListElement extends HTMLElement {
 
     const detail = this.buildDetail(top, visibleHeight, selfRect);
 
+    const stride = parseFloat(this.getAttribute("stride")) || 0;
+    const key = {
+      ...detail,
+      top: stride > 0 ? Math.floor(top / stride) : top,
+    };
+
     if (
       this.lastDetail !== null &&
-      Object.keys(detail).every((key) => detail[key] === this.lastDetail[key])
+      Object.keys(key).every((name) => key[name] === this.lastDetail[name])
     ) {
       return;
     }
 
-    this.lastDetail = detail;
+    this.lastDetail = key;
 
     this.dispatchEvent(new CustomEvent("scroll-change", { detail }));
   }

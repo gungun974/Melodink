@@ -12,7 +12,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import iv
-import lustre/attribute
+import lustre/attribute.{type Attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
@@ -180,10 +180,19 @@ pub fn rows(
       on_virtual_list,
       tracks,
       50.0,
-      fn(index, track) {
+      fn(index, track, size) {
         #(
           track.id,
-          row(ctx, modules, index, track, on_load_tracks, on_play, on_pause),
+          row(
+            ctx,
+            modules,
+            index,
+            track,
+            size,
+            on_load_tracks,
+            on_play,
+            on_pause,
+          ),
         )
       },
     ),
@@ -195,6 +204,7 @@ fn row(
   modules: List(Module(msg)),
   index: Int,
   track: Track,
+  size: Attribute(msg),
   on_load_tracks: fn(Int, Track) -> msg,
   on_play: msg,
   on_pause: msg,
@@ -209,8 +219,9 @@ fn row(
   html.div(
     [
       attribute.class(
-        "group flex h-12.5 items-center rounded-lg text-white hover:bg-black/5",
+        "group flex items-center rounded-lg text-white hover:bg-black/5",
       ),
+      size,
     ],
     list.map(modules, fn(module) {
       let raw_size = module_size(module)
@@ -277,10 +288,14 @@ fn row(
                   ),
                 ],
                 [
-                  image_view.network(ctx, "/track/" <> track.id <> "/cover", [
-                    attribute.alt(""),
-                    attribute.class("size-8.5 shrink-0"),
-                  ]),
+                  image_view.network(
+                    ctx,
+                    "/track/" <> track.id <> "/cover/small",
+                    [
+                      attribute.alt(""),
+                      attribute.class("size-8.5 shrink-0"),
+                    ],
+                  ),
                   html.div(
                     [
                       attribute.class(

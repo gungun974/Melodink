@@ -3,7 +3,6 @@ import gleam/dynamic/decode
 import gleam/float
 import gleam/int
 import gleam/javascript/promise
-import gleam/json
 import gleam/option.{type Option, None, Some}
 import iv
 import lustre
@@ -49,21 +48,28 @@ pub fn virtual_list(
   to_msg: fn(VirtualList) -> msg,
   array array: iv.Array(item),
   height height: Float,
-  view view: fn(Int, item) -> #(String, element.Element(msg)),
+  view view: fn(Int, item, Attribute(msg)) -> #(String, element.Element(msg)),
 ) -> Element(msg) {
-  let size = iv.size(array)
+  let length = iv.size(array)
+
+  let size =
+    attribute.styles([
+      #("height", float.to_string(height) <> "px"),
+      #("width", "100%"),
+    ])
 
   let count =
     float.ceiling(virtual_list.visible_height /. height) |> float.truncate
 
   let offset = { virtual_list.top /. height } |> float.truncate
 
-  let start = int.max(0, offset - 2)
-  let end = int.min(size, offset + count + 2)
+  let start = int.max(0, offset - 4)
+  let end = int.min(length, offset + count + 4)
 
   element.element(
     "virtual-list",
     [
+      attribute.attribute("stride", float.to_string(height)),
       event.on("scroll-change", {
         use virtual_list <- decode.field("detail", {
           use top <- decode.field("top", decode.float)
@@ -86,14 +92,14 @@ pub fn virtual_list(
       keyed.fragment(
         iv.slice_clamped(array, start, end - start)
         |> iv.index_fold_right([], fn(acc, item, index) {
-          [view(index, item), ..acc]
+          [view(start + index, item, size), ..acc]
         }),
       ),
       html.div(
         [
           attribute.style(
             "height",
-            float.to_string(int.to_float(size - end) *. height) <> "px",
+            float.to_string(int.to_float(length - end) *. height) <> "px",
           ),
         ],
         [],
@@ -118,7 +124,7 @@ pub fn virtual_grid(
   gap_x gap_x: Float,
   gap_y gap_y: Float,
   ratio ratio: Float,
-  view view: fn(Int, item) -> #(String, element.Element(msg)),
+  view view: fn(Int, item, Attribute(msg)) -> #(String, element.Element(msg)),
 ) -> Element(msg) {
   let size = iv.size(array)
 
@@ -143,8 +149,14 @@ pub fn virtual_grid(
   let row_count =
     float.ceiling(virtual_grid.visible_height /. stride) |> float.truncate
 
-  let start_row = int.max(0, row_offset - 2)
-  let end_row = int.min(rows, row_offset + row_count + 2)
+  let start_row = int.max(0, row_offset - 4)
+  let end_row = int.min(rows, row_offset + row_count + 4)
+
+  let cell_size =
+    attribute.styles([
+      #("height", float.to_string(cell_height) <> "px"),
+      #("width", float.to_string(cell_width) <> "px"),
+    ])
 
   let start = start_row * columns
   let end = int.min(size, end_row * columns)
@@ -152,6 +164,7 @@ pub fn virtual_grid(
   element.element(
     "virtual-grid",
     [
+      attribute.attribute("stride", float.to_string(stride)),
       event.on("scroll-change", {
         use virtual_grid <- decode.field("detail", {
           use top <- decode.field("top", decode.float)
@@ -188,22 +201,7 @@ pub fn virtual_grid(
         ],
         iv.slice_clamped(array, start, int.max(0, end - start))
           |> iv.index_fold_right([], fn(acc, item, index) {
-            let #(key, child) = view(start + index, item)
-            [
-              #(
-                key,
-                html.div(
-                  [
-                    attribute.style(
-                      "height",
-                      float.to_string(cell_height) <> "px",
-                    ),
-                  ],
-                  [child],
-                ),
-              ),
-              ..acc
-            ]
+            [view(start + index, item, cell_size), ..acc]
           }),
       ),
       html.div(
