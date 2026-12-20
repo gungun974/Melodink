@@ -301,45 +301,54 @@ fn view(model: Model) {
           [
             html.div(
               [
-                attribute.class(
-                  "bg-seekbar-progress h-full w-full origin-left rounded-full",
-                ),
-                case model.playback {
-                  Playing(..) if model.animate && model.seek_position == None ->
-                    attribute.styles([
-                      #("transition-property", "transform"),
-                      #(
-                        "transition-duration",
-                        int.to_string(update_interval) <> "ms",
-                      ),
-                      #("transition-timing-function", "linear"),
-                      #("will-change", "transform"),
-                      #(
-                        "transform",
-                        "scaleX("
-                          <> float.to_string(
-                          duration.to_seconds(duration.add(
-                            position,
-                            duration.milliseconds(update_interval),
-                          ))
-                          /. duration.to_seconds(model.duration),
-                        )
-                          <> ")",
-                      ),
-                    ])
-                  _ ->
-                    attribute.style(
-                      "transform",
-                      "scaleX("
-                        <> float.to_string(
-                        duration.to_seconds(position)
-                        /. duration.to_seconds(model.duration),
-                      )
-                        <> ")",
-                    )
-                },
+                attribute.class("h-full w-full overflow-clip rounded-full"),
               ],
-              [],
+              [
+                html.div(
+                  [
+                    attribute.class(
+                      "bg-seekbar-progress h-full w-full origin-left",
+                    ),
+                    case model.playback {
+                      Playing(..)
+                        if model.animate && model.seek_position == None
+                      ->
+                        attribute.styles([
+                          #("transition-property", "transform"),
+                          #(
+                            "transition-duration",
+                            int.to_string(update_interval) <> "ms",
+                          ),
+                          #("transition-timing-function", "linear"),
+                          #("will-change", "transform"),
+                          #(
+                            "transform",
+                            "scaleX("
+                              <> float.to_string(
+                              duration.to_seconds(duration.add(
+                                position,
+                                duration.milliseconds(update_interval),
+                              ))
+                              /. duration.to_seconds(model.duration),
+                            )
+                              <> ")",
+                          ),
+                        ])
+                      _ ->
+                        attribute.style(
+                          "transform",
+                          "scaleX("
+                            <> float.to_string(
+                            duration.to_seconds(position)
+                            /. duration.to_seconds(model.duration),
+                          )
+                            <> ")",
+                        )
+                    },
+                  ],
+                  [],
+                ),
+              ],
             ),
             html.div(
               [

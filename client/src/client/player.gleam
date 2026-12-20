@@ -1,4 +1,4 @@
-import client/entity.{type Track}
+import client/entity.{type Album, type Track}
 import client/moment.{type Moment}
 import client/native
 import gleam/float
@@ -31,6 +31,10 @@ pub fn current_track(player: Player) -> Option(Track) {
     [current, ..] -> Some(current)
     _ -> None
   }
+}
+
+pub fn source(player: Player) -> Option(Source) {
+  player.source
 }
 
 fn split_tracks(
@@ -66,6 +70,7 @@ pub opaque type Player {
   Player(
     server_url: String,
     media_token: Option(String),
+    source: Option(Source),
     previous: List(Track),
     queue: List(Track),
     next: List(Track),
@@ -84,6 +89,7 @@ pub fn init(
     Player(
       server_url:,
       media_token:,
+      source: None,
       previous: [],
       queue: [],
       next: [],
@@ -114,6 +120,11 @@ pub type ShuffleMode {
   Shuffle
 }
 
+pub type Source {
+  TracksSource(List(Track))
+  AlbumSource(Album)
+}
+
 pub type Command {
   Play
   Pause
@@ -128,7 +139,7 @@ pub type Command {
 
   SetVolume(Float)
 
-  LoadTracks(tracks: List(Track), start_at: Int)
+  LoadTracks(source: Source, start_at: Int)
   AddTrackToQueue(Track)
   AddTracksToQueue(List(Track))
   SetQueueAndNext(queue: List(Track), next: List(Track))
@@ -200,10 +211,15 @@ pub fn command(player: Player, command: Command) -> #(Player, Effect(Msg)) {
 
     SetVolume(_) -> todo
 
-    LoadTracks(tracks:, start_at:) -> {
+    LoadTracks(source:, start_at:) -> {
+      let tracks = case source {
+        TracksSource(tracks) -> tracks
+        AlbumSource(album) -> album.tracks
+      }
+
       let #(previous, next) = split_tracks(tracks, start_at)
 
-      let player = Player(..player, previous:, next:)
+      let player = Player(..player, source: Some(source), previous:, next:)
 
       #(
         player,

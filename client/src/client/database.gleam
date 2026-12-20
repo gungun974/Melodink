@@ -54,6 +54,13 @@ pub fn connect(server_id: String, user_id: String) {
         upgrade.KeyPath("added_at"),
         upgrade.index_options(),
       )
+    let assert Ok(_) =
+      upgrade.create_index(
+        tx,
+        upgrade.index(tracks, "albums"),
+        upgrade.KeyPath("albums"),
+        upgrade.IndexOptions(unique: False, multi_entry: True),
+      )
 
     let assert Ok(_) =
       upgrade.create_store(
@@ -279,6 +286,14 @@ fn track_added_at_index() -> Index(TrackStore, _, _, _) {
   )
 }
 
+fn track_albums_index() -> Index(TrackStore, _, _, _) {
+  glindex.index(
+    name: "albums",
+    to_index_key: fn(album_id) { glindex.string(album_id) },
+    index_key_decoder: decode.string,
+  )
+}
+
 pub fn list_all_tracks(
   db: glindex.Database,
   to_msg: fn(Result(List(Track), TransactionError)) -> msg,
@@ -453,6 +468,59 @@ pub fn list_all_albums(
   Nil
 }
 
+pub fn show_album(
+  db: glindex.Database,
+  album_id: String,
+  to_msg: fn(Result(Album, TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, track_store) = transaction.store(tx, track_store())
+  let #(tx, album_store) = transaction.store(tx, album_store())
+  let #(tx, artist_store) = transaction.store(tx, artist_store())
+
+  let track_albums_index = transaction.index(track_store, track_albums_index())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        use album <- promise.try_await(store.get(
+          tx,
+          album_store,
+          glindex.Only(album_id),
+        ))
+
+        use tracks <- promise.try_await(index.get_all(
+          tx,
+          track_albums_index,
+          glindex.Only(album_id),
+          None,
+        ))
+
+        use tracks <- promise.try_await(load_albums_from_tracks(
+          tx,
+          album_store,
+          tracks,
+        ))
+
+        use tracks <- promise.try_await(load_artists_from_tracks(
+          tx,
+          artist_store,
+          tracks,
+        ))
+
+        load_artists_from_album(tx, artist_store, Album(..album, tracks:))
+      }
+    }
+    |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+  }
+
+  Nil
+}
+
 fn sort_albums_by_newest(
   albums: List(Album),
   tracks: List(Track),
@@ -568,6 +636,39 @@ pub fn load_artists_from_tracks(
           }),
         )
       })
+    }),
+  )
+}
+
+pub fn load_artists_from_album(
+  tx: Transaction(rw, upgrade),
+  artist_store: TransactionStore(any, key_mode, Artist, String),
+  album: Album,
+) -> Promise(Result(Album, TransactionError)) {
+  promise.await_list(
+    list.map(album.artists, fn(artist) {
+      store.get(tx, artist_store, glindex.Only(artist.id))
+      |> promise.map(fn(result) {
+        case result {
+          Ok(artist) -> Ok(Some(artist))
+          Error(transaction.NotFoundError) -> Ok(None)
+          Error(error) -> Error(error)
+        }
+      })
+    }),
+  )
+  |> promise.map(result.all)
+  |> promise.map(
+    result.map(_, fn(artists) {
+      Album(
+        ..album,
+        artists: list.filter_map(artists, fn(artist) {
+          case artist {
+            Some(artist) -> Ok(artist)
+            None -> Error(Nil)
+          }
+        }),
+      )
     }),
   )
 }

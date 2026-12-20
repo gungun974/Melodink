@@ -114,7 +114,7 @@ pub fn update(
           model,
           effect.none(),
           Some(player.LoadTracks(
-            tracks: iv.to_list(model.tracks),
+            source: player.TracksSource(iv.to_list(model.tracks)),
             start_at: index,
           )),
         )
@@ -178,7 +178,7 @@ pub fn view(ctx: Context, model: Model) -> Element(Msg) {
     scroll_component.element([attribute.class("min-h-0 flex-1 px-6")], {
       let modules = [
         tracks_list_view.Index,
-        tracks_list_view.Title,
+        tracks_list_view.Title(show_cover: True),
         tracks_list_view.Album,
         tracks_list_view.LastPlayed,
         tracks_list_view.PlayedCount,

@@ -20,7 +20,7 @@ import t
 
 pub type Module(msg) {
   Index
-  Title
+  Title(show_cover: Bool)
   Album
   LastPlayed
   PlayedCount
@@ -35,19 +35,23 @@ pub type Module(msg) {
 
 fn module_size(module: Module(msg)) -> #(Int, Int, Int) {
   case module {
-    Index -> #(0, 48, 20)
-    Title -> #(0, 0, 24)
+    Index -> #(0, 28, 24)
+    Title(_) -> #(0, 0, 24)
     Album -> #(0, 0, 4)
     LastPlayed -> #(4, 112, 4)
     PlayedCount -> #(4, 48, 12)
     DateAdded -> #(4, 96, 4)
     Quality -> #(4, 128, 4)
-    Duration -> #(0, 60, 8)
-    Score -> #(0, 52, 4)
+    Duration -> #(4, 60, 8)
+    Score -> #(0, 48, 4)
     MoreActions(_) -> #(0, 72, 4)
-    Reordable(_) -> #(0, 72, 4)
-    Remove(_) -> #(0, 24, 4)
+    Reordable(_) -> #(4, 72, 4)
+    Remove(_) -> #(16, 24, 4)
   }
+}
+
+fn module_width(size: #(Int, Int, Int)) -> String {
+  int.to_string(size.0 + size.1 + size.2) <> "px"
 }
 
 pub fn header(
@@ -70,7 +74,7 @@ pub fn header(
           let size =
             attribute.styles([
               #("padding-left", int.to_string(raw_size.0) <> "px"),
-              #("width", int.to_string(raw_size.1) <> "px"),
+              #("width", module_width(raw_size)),
               #("padding-right", int.to_string(raw_size.2) <> "px"),
             ])
 
@@ -80,7 +84,7 @@ pub fn header(
                 [attribute.class("text-sm-semibold shrink-0 text-end"), size],
                 [html.text("#")],
               )
-            Title ->
+            Title(_) ->
               html.div(
                 [
                   attribute.class("flex flex-1"),
@@ -109,32 +113,35 @@ pub fn header(
                 ],
               )
             LastPlayed ->
-              html.div([attribute.class("text-sm-medium"), size], [
+              html.div([attribute.class("text-sm-medium shrink-0"), size], [
                 html.text(t.general__last_played(ctx.locale)),
               ])
             PlayedCount ->
-              html.div([attribute.class("text-sm-medium"), size], [
+              html.div([attribute.class("text-sm-medium shrink-0"), size], [
                 html.text(t.general__played_count(ctx.locale)),
               ])
             DateAdded ->
-              html.div([attribute.class("text-sm-medium"), size], [
+              html.div([attribute.class("text-sm-medium shrink-0"), size], [
                 html.text(t.general__date_added(ctx.locale)),
               ])
             Quality ->
-              html.div([attribute.class("text-sm-medium"), size], [
+              html.div([attribute.class("text-sm-medium shrink-0"), size], [
                 html.text(t.general__quality(ctx.locale)),
               ])
             Duration ->
-              html.div([attribute.class("text-sm-medium"), size], [
+              html.div([attribute.class("text-sm-medium shrink-0"), size], [
                 html.text(t.general__duration(ctx.locale)),
               ])
             Score ->
-              html.div([attribute.class("text-sm-medium text-center"), size], [
-                html.text(t.general__score(ctx.locale)),
-              ])
-            MoreActions(_) -> html.div([size], [])
-            Reordable(_) -> html.div([size], [])
-            Remove(_) -> html.div([size], [])
+              html.div(
+                [attribute.class("text-sm-medium shrink-0 text-center"), size],
+                [
+                  html.text(t.general__score(ctx.locale)),
+                ],
+              )
+            MoreActions(_) -> html.div([attribute.class("shrink-0"), size], [])
+            Reordable(_) -> html.div([attribute.class("shrink-0"), size], [])
+            Remove(_) -> html.div([attribute.class("shrink-0"), size], [])
           }
         }),
       ),
@@ -214,8 +221,6 @@ fn row(
     Some(current_track) -> current_track.id == track.id
   }
 
-  echo is_current_track
-
   html.div(
     [
       attribute.class(
@@ -228,7 +233,7 @@ fn row(
       let size =
         attribute.styles([
           #("padding-left", int.to_string(raw_size.0) <> "px"),
-          #("width", int.to_string(raw_size.1) <> "px"),
+          #("width", module_width(raw_size)),
           #("padding-right", int.to_string(raw_size.2) <> "px"),
         ])
 
@@ -252,7 +257,7 @@ fn row(
             html.button(
               [
                 attribute.class(
-                  "hidden w-12 shrink-0 cursor-pointer items-center justify-center group-hover:flex",
+                  "hidden h-12.5 w-12 shrink-0 cursor-pointer items-center justify-center group-hover:flex",
                 ),
                 event.on_click(
                   case is_current_track, player.is_paused(ctx.player) {
@@ -271,7 +276,7 @@ fn row(
               ],
             ),
           ])
-        Title ->
+        Title(show_cover:) ->
           html.div(
             [
               attribute.class("flex min-w-0 flex-1 items-center"),
@@ -288,14 +293,18 @@ fn row(
                   ),
                 ],
                 [
-                  image_view.network(
-                    ctx,
-                    "/track/" <> track.id <> "/cover/small",
-                    [
-                      attribute.alt(""),
-                      attribute.class("size-8.5 shrink-0"),
-                    ],
-                  ),
+                  case show_cover {
+                    False -> element.none()
+                    True ->
+                      image_view.network(
+                        ctx,
+                        "/track/" <> track.id <> "/cover/small",
+                        [
+                          attribute.alt(""),
+                          attribute.class("size-8.5 shrink-0"),
+                        ],
+                      )
+                  },
                   html.div(
                     [
                       attribute.class(
@@ -364,9 +373,9 @@ fn row(
             ],
           )
         Score -> html.div([attribute.class("shrink-0 text-center"), size], [])
-        MoreActions(_) -> html.div([size], [])
-        Reordable(_) -> html.div([size], [])
-        Remove(_) -> html.div([size], [])
+        MoreActions(_) -> html.div([attribute.class("shrink-0"), size], [])
+        Reordable(_) -> html.div([attribute.class("shrink-0"), size], [])
+        Remove(_) -> html.div([attribute.class("shrink-0"), size], [])
       }
     }),
   )

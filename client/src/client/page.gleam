@@ -3,6 +3,7 @@ import client/page/demo_page
 import client/page/home_page
 import client/page/list_albums_page
 import client/page/list_tracks_page
+import client/page/show_album_page
 import client/player
 import client/route.{type Route}
 import gleam/option.{type Option, None}
@@ -21,6 +22,8 @@ pub opaque type Page {
 
   ListTracks(model: list_tracks_page.Model)
   ListAlbums(model: list_albums_page.Model)
+
+  ShowAlbum(model: show_album_page.Model)
 
   Demo(model: demo_page.Model)
 
@@ -57,10 +60,12 @@ pub fn init(
 
     route.ListAlbums ->
       lift_model(list_albums_page.init(ctx), ListAlbums, ListAlbumsPageSentMsg)
-    route.ShowAlbum(id:) -> todo
-
     route.ListArtists ->
       lift_model(demo_page.init(ctx, "ListArtists"), Demo, DemoPageSentMsg)
+
+    route.ShowAlbum(id:) ->
+      lift_model(show_album_page.init(ctx, id), ShowAlbum, ShowAlbumPageSentMsg)
+
     route.ShowArtist(id:) -> todo
 
     route.Settings -> todo
@@ -99,6 +104,7 @@ pub opaque type Msg {
   QueuePageSentMsg(demo_page.Msg)
   ListTracksPageSentMsg(list_tracks_page.Msg)
   ListAlbumsPageSentMsg(list_albums_page.Msg)
+  ShowAlbumPageSentMsg(show_album_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
 
@@ -124,6 +130,10 @@ pub fn update(
     ListAlbums(model), ListAlbumsPageSentMsg(msg) -> {
       list_albums_page.update(ctx, model, msg)
       |> lift_model(ListAlbums, ListAlbumsPageSentMsg)
+    }
+    ShowAlbum(model), ShowAlbumPageSentMsg(msg) -> {
+      show_album_page.update(ctx, model, msg)
+      |> lift_model(ShowAlbum, ShowAlbumPageSentMsg)
     }
 
     Demo(model), DemoPageSentMsg(msg) -> {
@@ -157,6 +167,11 @@ pub fn view(ctx: Context, page: Page) -> Element(Msg) {
     ListAlbums(model:) -> {
       list_albums_page.view(ctx, model)
       |> element.map(ListAlbumsPageSentMsg)
+    }
+
+    ShowAlbum(model:) -> {
+      show_album_page.view(ctx, model)
+      |> element.map(ShowAlbumPageSentMsg)
     }
 
     Demo(model:) -> {

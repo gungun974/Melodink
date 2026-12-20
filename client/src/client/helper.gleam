@@ -78,3 +78,26 @@ pub fn time_ago(locale: t.Locale, date: Timestamp) -> String {
       )
   }
 }
+
+@external(javascript, "./helper_ffi.mjs", "durationToHuman")
+fn do_duration_to_human(
+  locale: String,
+  hours: Int,
+  minutes: Int,
+  seconds: Int,
+) -> String
+
+pub fn duration_to_human(locale: t.Locale, duration: Duration) -> String {
+  let total =
+    duration |> duration.to_seconds |> float.truncate |> int.absolute_value
+
+  do_duration_to_human(
+    case locale {
+      t.En -> "en"
+      t.Fr -> "fr"
+    },
+    total / 3600,
+    { total / 60 } % 60,
+    total % 60,
+  )
+}
