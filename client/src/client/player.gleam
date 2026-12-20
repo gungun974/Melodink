@@ -1,4 +1,4 @@
-import client/entity.{type Album, type Playlist, type Track}
+import client/entity.{type Album, type Artist, type Playlist, type Track}
 import client/moment.{type Moment}
 import client/native
 import gleam/float
@@ -123,6 +123,7 @@ pub type ShuffleMode {
 pub type Source {
   TracksSource(List(Track))
   AlbumSource(Album)
+  ArtistSource(Artist)
   PlaylistSource(Playlist)
 }
 
@@ -216,6 +217,7 @@ pub fn command(player: Player, command: Command) -> #(Player, Effect(Msg)) {
       let tracks = case source {
         TracksSource(tracks) -> tracks
         AlbumSource(album) -> album.tracks
+        ArtistSource(artist) -> artist.tracks
         PlaylistSource(playlist) -> playlist.tracks
       }
 

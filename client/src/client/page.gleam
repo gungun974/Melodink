@@ -6,6 +6,7 @@ import client/page/list_artists_page
 import client/page/list_playlists_page
 import client/page/list_tracks_page
 import client/page/show_album_page
+import client/page/show_artist_page
 import client/page/show_playlist_page
 import client/player
 import client/route.{type Route}
@@ -29,6 +30,7 @@ pub opaque type Page {
   ListPlaylists(model: list_playlists_page.Model)
 
   ShowAlbum(model: show_album_page.Model)
+  ShowArtist(model: show_artist_page.Model)
   ShowPlaylist(model: show_playlist_page.Model)
 
   Demo(model: demo_page.Model)
@@ -77,14 +79,18 @@ pub fn init(
 
     route.ShowAlbum(id:) ->
       lift_model(show_album_page.init(ctx, id), ShowAlbum, ShowAlbumPageSentMsg)
+    route.ShowArtist(id:) ->
+      lift_model(
+        show_artist_page.init(ctx, id),
+        ShowArtist,
+        ShowArtistPageSentMsg,
+      )
     route.ShowPlaylist(id:) ->
       lift_model(
         show_playlist_page.init(ctx, id),
         ShowPlaylist,
         ShowPlaylistPageSentMsg,
       )
-
-    route.ShowArtist(id:) -> todo
 
     route.Settings -> todo
     route.Player ->
@@ -125,6 +131,7 @@ pub opaque type Msg {
   ListArtistsPageSentMsg(list_artists_page.Msg)
   ListPlaylistsPageSentMsg(list_playlists_page.Msg)
   ShowAlbumPageSentMsg(show_album_page.Msg)
+  ShowArtistPageSentMsg(show_artist_page.Msg)
   ShowPlaylistPageSentMsg(show_playlist_page.Msg)
   DemoPageSentMsg(demo_page.Msg)
 }
@@ -164,6 +171,10 @@ pub fn update(
     ShowAlbum(model), ShowAlbumPageSentMsg(msg) -> {
       show_album_page.update(ctx, model, msg)
       |> lift_model(ShowAlbum, ShowAlbumPageSentMsg)
+    }
+    ShowArtist(model), ShowArtistPageSentMsg(msg) -> {
+      show_artist_page.update(ctx, model, msg)
+      |> lift_model(ShowArtist, ShowArtistPageSentMsg)
     }
     ShowPlaylist(model), ShowPlaylistPageSentMsg(msg) -> {
       show_playlist_page.update(ctx, model, msg)
@@ -214,6 +225,10 @@ pub fn view(ctx: Context, page: Page) -> Element(Msg) {
     ShowAlbum(model:) -> {
       show_album_page.view(ctx, model)
       |> element.map(ShowAlbumPageSentMsg)
+    }
+    ShowArtist(model:) -> {
+      show_artist_page.view(ctx, model)
+      |> element.map(ShowArtistPageSentMsg)
     }
     ShowPlaylist(model:) -> {
       show_playlist_page.view(ctx, model)
