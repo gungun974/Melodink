@@ -116,12 +116,17 @@ pub fn update(
         Some(album) -> #(
           model,
           effect.none(),
-          Some(player.LoadTracks(
-            source: AlbumSource(
-              Album(..album, tracks: model.tracks |> iv.to_list()),
+          Some(
+            player.LoadTracks(
+              source: AlbumSource(
+                Album(..album, tracks: model.tracks |> iv.to_list()),
+              ),
+              start_at: case player.shuffle(ctx.player) {
+                player.NoShuffle -> 0
+                player.Shuffle -> iv.size(model.tracks) |> int.random()
+              },
             ),
-            start_at: iv.size(model.tracks) |> int.random(),
-          )),
+          ),
         )
       }
     }
