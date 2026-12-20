@@ -165,7 +165,9 @@ pub fn view(ctx: Context, model: Model) -> Element(Msg) {
                 image_view.network(
                   ctx,
                   url: "/album/" <> album.id <> "/cover/medium",
-                  attributes: [attribute.class("flex-1")],
+                  attributes: [
+                    attribute.class("flex-1 object-contain object-bottom"),
+                  ],
                 ),
                 html.h2(
                   [attribute.class("mt-2 truncate text-base text-white")],

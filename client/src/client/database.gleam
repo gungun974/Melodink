@@ -755,6 +755,29 @@ fn playlist_store() -> Store(PlaylistStore, _, _, _) {
   )
 }
 
+pub fn list_all_playlists(
+  db: glindex.Database,
+  to_msg: fn(Result(List(Playlist), TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, playlist_store) = transaction.store(tx, playlist_store())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        store.get_all(tx, playlist_store, glindex.All, None)
+      }
+    }
+    |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+  }
+
+  Nil
+}
+
 //! PLAYED TRACK ----------------------------------------------------------------
 
 type PlayedTrackStore
