@@ -8,12 +8,10 @@ import client/navigate
 import client/player.{PlaylistSource}
 import client/view/app_bar_view
 import client/view/image_view
-import client/view/link_view
 import client/view/tracks_list_view
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
-import gleam/order
 import gleam/string
 import gleam/time/duration
 import glindex/transaction.{type TransactionError}
@@ -201,9 +199,16 @@ pub fn view(ctx: Context, model: Model) -> Element(Msg) {
                     |> string.join(" • "),
                   ),
                 ]),
-                html.p([attribute.class("mt-2 flex-1 italic")], [
-                  html.text(playlist.description),
-                ]),
+                html.p(
+                  [
+                    attribute.class(
+                      "mt-2 flex-1 text-sm leading-[normal] italic",
+                    ),
+                  ],
+                  [
+                    html.text(playlist.description),
+                  ],
+                ),
                 html.div([attribute.class("flex items-center")], [
                   html.button(
                     [

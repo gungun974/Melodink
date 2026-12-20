@@ -751,6 +751,68 @@ pub fn load_artists_from_albums(
   )
 }
 
+pub fn list_all_artists(
+  db: glindex.Database,
+  to_msg: fn(Result(List(Artist), TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, track_store) = transaction.store(tx, track_store())
+  let #(tx, album_store) = transaction.store(tx, album_store())
+  let #(tx, artist_store) = transaction.store(tx, artist_store())
+
+  let track_added_at_index =
+    transaction.index(track_store, track_added_at_index())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        use tracks <- promise.try_await(index.get_all(
+          tx,
+          track_added_at_index,
+          glindex.All,
+          None,
+        ))
+        use tracks <- promise.try_await(load_albums_from_tracks(
+          tx,
+          album_store,
+          list.reverse(tracks),
+        ))
+
+        let artist_ids =
+          tracks
+          |> list.flat_map(fn(track) {
+            list.flat_map(track.albums, fn(album) {
+              list.map(album.artists, fn(artist) { artist.id })
+            })
+          })
+          |> list.unique
+
+        promise.await_list(
+          list.map(artist_ids, fn(id) {
+            store.get(tx, artist_store, glindex.Only(id))
+            |> promise.map(fn(result) {
+              case result {
+                Ok(artist) -> Ok(Some(artist))
+                Error(transaction.NotFoundError) -> Ok(None)
+                Error(error) -> Error(error)
+              }
+            })
+          }),
+        )
+        |> promise.map(result.all)
+        |> promise.map(result.map(_, option.values))
+      }
+    }
+    |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+  }
+
+  Nil
+}
+
 //! PLAYLIST --------------------------------------------------------------------
 
 type PlaylistStore
