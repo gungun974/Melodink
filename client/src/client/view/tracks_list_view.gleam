@@ -19,7 +19,7 @@ import lustre/event
 import t
 
 pub type Module(msg) {
-  Index
+  Index(show_track_number: Bool, offset: Int)
   Title(show_cover: Bool)
   Album
   LastPlayed
@@ -35,7 +35,7 @@ pub type Module(msg) {
 
 fn module_size(module: Module(msg)) -> #(Int, Int, Int) {
   case module {
-    Index -> #(0, 28, 24)
+    Index(..) -> #(0, 28, 24)
     Title(_) -> #(0, 0, 24)
     Album -> #(0, 0, 4)
     LastPlayed -> #(4, 112, 4)
@@ -79,7 +79,7 @@ pub fn header(
             ])
 
           case module {
-            Index ->
+            Index(..) ->
               html.div(
                 [attribute.class("text-sm-semibold shrink-0 text-end"), size],
                 [html.text("#")],
@@ -238,7 +238,7 @@ fn row(
         ])
 
       case module {
-        Index ->
+        Index(show_track_number:, offset:) ->
           html.div([attribute.class("flex shrink-0 items-center"), size], [
             html.div(
               [
@@ -251,7 +251,13 @@ fn row(
                 },
               ],
               [
-                html.text(int.to_string(track.track_number)),
+                html.text(int.to_string(
+                  case show_track_number {
+                    True -> track.track_number
+                    False -> index
+                  }
+                  + offset,
+                )),
               ],
             ),
             html.button(

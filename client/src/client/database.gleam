@@ -294,6 +294,39 @@ fn track_albums_index() -> Index(TrackStore, _, _, _) {
   )
 }
 
+pub fn load_tracks_from_playlist(
+  tx: Transaction(rw, upgrade),
+  track_store: TransactionStore(any, key_mode, Track, String),
+  playlist: Playlist,
+) -> Promise(Result(Playlist, TransactionError)) {
+  promise.await_list(
+    list.map(playlist.tracks, fn(track) {
+      store.get(tx, track_store, glindex.Only(track.id))
+      |> promise.map(fn(result) {
+        case result {
+          Ok(artist) -> Ok(Some(artist))
+          Error(transaction.NotFoundError) -> Ok(None)
+          Error(error) -> Error(error)
+        }
+      })
+    }),
+  )
+  |> promise.map(result.all)
+  |> promise.map(
+    result.map(_, fn(tracks) {
+      Playlist(
+        ..playlist,
+        tracks: list.filter_map(tracks, fn(track) {
+          case track {
+            Some(track) -> Ok(track)
+            None -> Error(Nil)
+          }
+        }),
+      )
+    }),
+  )
+}
+
 pub fn list_all_tracks(
   db: glindex.Database,
   to_msg: fn(Result(List(Track), TransactionError)) -> msg,
@@ -770,6 +803,57 @@ pub fn list_all_playlists(
       Error(error) -> promise.resolve(Error(error))
       Ok(tx) -> {
         store.get_all(tx, playlist_store, glindex.All, None)
+      }
+    }
+    |> promise.tap(fn(result) { dispatch(to_msg(result)) })
+  }
+
+  Nil
+}
+
+pub fn show_playlist(
+  db: glindex.Database,
+  playlist_id: String,
+  to_msg: fn(Result(Playlist, TransactionError)) -> msg,
+) -> Effect(msg) {
+  use dispatch <- effect.from
+
+  let tx = transaction.prepare(db, transaction.read_only)
+  let #(tx, track_store) = transaction.store(tx, track_store())
+  let #(tx, album_store) = transaction.store(tx, album_store())
+  let #(tx, artist_store) = transaction.store(tx, artist_store())
+  let #(tx, playlist_store) = transaction.store(tx, playlist_store())
+
+  {
+    use tx <- promise.await(transaction.begin(tx))
+    case tx {
+      Error(error) -> promise.resolve(Error(error))
+      Ok(tx) -> {
+        use playlist <- promise.try_await(store.get(
+          tx,
+          playlist_store,
+          glindex.Only(playlist_id),
+        ))
+
+        use playlist <- promise.try_await(load_tracks_from_playlist(
+          tx,
+          track_store,
+          playlist,
+        ))
+
+        use tracks <- promise.try_await(load_albums_from_tracks(
+          tx,
+          album_store,
+          playlist.tracks,
+        ))
+
+        use tracks <- promise.map_try(load_artists_from_tracks(
+          tx,
+          artist_store,
+          tracks,
+        ))
+
+        Ok(Playlist(..playlist, tracks:))
       }
     }
     |> promise.tap(fn(result) { dispatch(to_msg(result)) })

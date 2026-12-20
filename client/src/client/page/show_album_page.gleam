@@ -147,7 +147,7 @@ pub fn view(ctx: Context, model: Model) -> Element(Msg) {
     None -> element.none()
     Some(album) -> {
       let modules = [
-        tracks_list_view.Index,
+        tracks_list_view.Index(show_track_number: True, offset: 0),
         tracks_list_view.Title(show_cover: False),
         tracks_list_view.LastPlayed,
         tracks_list_view.PlayedCount,

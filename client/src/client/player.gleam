@@ -1,4 +1,4 @@
-import client/entity.{type Album, type Track}
+import client/entity.{type Album, type Playlist, type Track}
 import client/moment.{type Moment}
 import client/native
 import gleam/float
@@ -123,6 +123,7 @@ pub type ShuffleMode {
 pub type Source {
   TracksSource(List(Track))
   AlbumSource(Album)
+  PlaylistSource(Playlist)
 }
 
 pub type Command {
@@ -215,6 +216,7 @@ pub fn command(player: Player, command: Command) -> #(Player, Effect(Msg)) {
       let tracks = case source {
         TracksSource(tracks) -> tracks
         AlbumSource(album) -> album.tracks
+        PlaylistSource(playlist) -> playlist.tracks
       }
 
       let #(previous, next) = split_tracks(tracks, start_at)
